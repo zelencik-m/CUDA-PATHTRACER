@@ -25,7 +25,23 @@ Renderer options can be passed through the script:
 ```
 
 Run `./run.sh --help` to see all options. The current renderer draws a
-normal-colored sphere over a direction gradient.
+normal-colored spheres over a solid blue background.
+
+Camera settings are currently configured in C++. Copy `arguments.config` in
+`main.cpp` before calling `render`, then set the viewpoint:
+
+```cpp
+auto config = arguments.config;
+config.camera_position = pathtracer::Point3{2.0, 1.0, 2.0};
+config.camera_target = pathtracer::Point3{0.0, 0.0, -1.0};
+config.camera_up = pathtracer::Vec3{0.0, 1.0, 0.0};
+config.vertical_fov_degrees = 60.0;
+pathtracer::Image image = pathtracer::render(scene, config);
+```
+
+The target determines the viewing direction; the up vector determines camera
+roll and need not be perpendicular to that direction. Position and target must
+be distinct, and up must be nonzero and not parallel to the viewing direction.
 
 To build without running:
 

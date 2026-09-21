@@ -6,7 +6,10 @@ namespace pathtracer {
 
 class Camera {
 public:
-    Camera(int image_width, int image_height, double vertical_fov_degrees);
+    Camera(int image_width, int image_height, double vertical_fov_degrees,
+           const Point3& position = Point3{0.0, 0.0, 0.0},
+           const Point3& target = Point3{0.0, 0.0, -1.0},
+           const Vec3& up = Vec3{0.0, 1.0, 0.0});
 
     [[nodiscard]] Ray ray_for_pixel(int x, int y) const;
 

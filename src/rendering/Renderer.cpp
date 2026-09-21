@@ -19,7 +19,8 @@ Color normal_color(const HitRecord& hit_record) {
 
 Image render(const Scene& scene, const RenderConfig& config) {
     Image image(config.width, config.height);
-    const Camera camera(config.width, config.height, 60.0);
+    const Camera camera(config.width, config.height, config.vertical_fov_degrees,
+                        config.camera_position, config.camera_target, config.camera_up);
     const Color background_color{0.5, 0.7, 1.0};
 
     for (int y = 0; y < config.height; ++y) {

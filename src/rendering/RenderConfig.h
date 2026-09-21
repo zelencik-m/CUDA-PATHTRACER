@@ -3,12 +3,18 @@
 #include <filesystem>
 #include <iosfwd>
 
+#include "math/Vec3.h"
+
 namespace pathtracer {
 
 struct RenderConfig {
     int width{400};
     int height{225};
     std::filesystem::path output_path{"image.ppm"};
+    Point3 camera_position{0.0, 0.0, 0.0};
+    Point3 camera_target{0.0, 0.0, -1.0};
+    Vec3 camera_up{0.0, 1.0, 0.0};
+    double vertical_fov_degrees{60.0};
 };
 
 struct ParsedArguments {
