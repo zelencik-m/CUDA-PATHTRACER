@@ -12,15 +12,27 @@ cmake --build build
 
 ## Run
 
-The current executable writes a simple gradient image. This verifies the math,
-configuration, image storage, and PPM output building blocks before ray tracing
-is added.
+Configure, build, and run the renderer with one command:
 
 ```sh
-./build/pathtracer --width 800 --height 450 --output image.ppm
+./run.sh
 ```
 
-Run `./build/pathtracer --help` to see all options.
+Renderer options can be passed through the script:
+
+```sh
+./run.sh --width 800 --height 450 --output image.ppm
+```
+
+Run `./run.sh --help` to see all options. The current renderer draws a
+normal-colored sphere over a direction gradient.
+
+To build without running:
+
+```sh
+cmake -S . -B build
+cmake --build build
+```
 
 ## Test
 
