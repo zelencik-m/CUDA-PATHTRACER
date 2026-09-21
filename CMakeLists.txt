@@ -1,0 +1,33 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(cuda_pathtracer VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(pathtracer_core
+    src/image/Image.cpp
+    src/math/Vec3.cpp
+    src/rendering/RenderConfig.cpp
+)
+
+target_include_directories(pathtracer_core
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+target_compile_options(pathtracer_core
+    PRIVATE
+        $<$<CXX_COMPILER_ID:AppleClang,Clang,GNU>:-Wall;-Wextra;-Wpedantic>
+)
+
+add_executable(pathtracer src/main.cpp)
+target_link_libraries(pathtracer PRIVATE pathtracer_core)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(vec3_tests tests/Vec3Tests.cpp)
+    target_link_libraries(vec3_tests PRIVATE pathtracer_core)
+    add_test(NAME vec3_tests COMMAND vec3_tests)
+endif()
