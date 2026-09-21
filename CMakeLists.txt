@@ -13,6 +13,8 @@ add_library(pathtracer_core
     src/math/Vec3.cpp
     src/rendering/Camera.cpp
     src/rendering/RenderConfig.cpp
+    src/rendering/Renderer.cpp
+    src/scene/Scene.cpp
 )
 
 target_include_directories(pathtracer_core
@@ -39,4 +41,7 @@ if(BUILD_TESTING)
     add_executable(sphere_tests tests/SphereTests.cpp)
     target_link_libraries(sphere_tests PRIVATE pathtracer_core)
     add_test(NAME sphere_tests COMMAND sphere_tests)
+    add_executable(scene_tests tests/SceneTests.cpp)
+    target_link_libraries(scene_tests PRIVATE pathtracer_core)
+    add_test(NAME scene_tests COMMAND scene_tests)
 endif()
