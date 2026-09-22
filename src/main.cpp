@@ -14,17 +14,15 @@ int main(int argc, char* argv[]) {
         }
 
         pathtracer::Scene scene;
-        const auto red = scene.add_material(
-            pathtracer::Lambertian{pathtracer::Color{0.8, 0.1, 0.1}});
-        const auto blue = scene.add_material(
-            pathtracer::Lambertian{pathtracer::Color{0.1, 0.2, 0.8}});
+        const auto sphere_material = scene.add_material(
+            pathtracer::Lambertian{pathtracer::Color{0.7, 0.3, 0.3}});
+        const auto ground_material = scene.add_material(
+            pathtracer::Lambertian{pathtracer::Color{0.8, 0.8, 0.0}});
 
         scene.add_sphere(pathtracer::Sphere{
-            pathtracer::Point3{0.8, 0.0, -1.0}, 0.5, red});
+            pathtracer::Point3{0.0, 0.0, -1.0}, 0.5, sphere_material});
         scene.add_sphere(pathtracer::Sphere{
-            pathtracer::Point3{-0.8, 0.0, -1.0}, 0.5, blue});
-        scene.add_sphere(pathtracer::Sphere{
-            pathtracer::Point3{0.0, 0.0, -1.2}, 0.5, red});
+            pathtracer::Point3{0.0, -100.5, -1.0}, 100.0, ground_material});
 
         pathtracer::Image image = pathtracer::render(scene, arguments.config);
         image.write_ppm(arguments.config.output_path);

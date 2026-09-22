@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <iosfwd>
 
@@ -16,6 +17,7 @@ struct RenderConfig {
     Vec3 camera_up{0.0, 1.0, 0.0};
     double vertical_fov_degrees{60.0};
     int samples_per_pixel{10};
+    int max_bounces{10};
     std::uint32_t seed{42};
 };
 

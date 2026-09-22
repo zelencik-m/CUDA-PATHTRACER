@@ -21,12 +21,13 @@ Configure, build, and run the renderer with one command:
 Renderer options can be passed through the script:
 
 ```sh
-./run.sh --width 800 --height 450 --output image.ppm
+./run.sh --width 800 --height 450 --samples-per-pixel 100 \
+  --max-bounces 10 --output image.ppm
 ```
 
-Run `./run.sh --help` to see all options. The current renderer draws spheres
-using their material albedo over a solid blue background. Lighting and material
-scattering will be introduced with path tracing.
+Run `./run.sh --help` to see all options. The renderer follows diffuse paths
+through the scene using cosine-weighted Lambertian scattering. Samples are
+accumulated in linear color, then gamma-corrected when the PPM is written.
 
 Camera settings are currently configured in C++. Copy `arguments.config` in
 `main.cpp` before calling `render`, then set the viewpoint:

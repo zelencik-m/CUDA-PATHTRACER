@@ -12,8 +12,10 @@ add_library(pathtracer_core
     src/image/Image.cpp
     src/math/Vec3.cpp
     src/rendering/Camera.cpp
+    src/rendering/PathIntegrator.cpp
     src/rendering/RenderConfig.cpp
     src/rendering/Renderer.cpp
+    src/rendering/Sampler.cpp
     src/scene/Scene.cpp
 )
 
@@ -47,4 +49,10 @@ if(BUILD_TESTING)
     add_executable(camera_tests tests/CameraTests.cpp)
     target_link_libraries(camera_tests PRIVATE pathtracer_core)
     add_test(NAME camera_tests COMMAND camera_tests)
+    add_executable(path_integrator_tests tests/PathIntegratorTests.cpp)
+    target_link_libraries(path_integrator_tests PRIVATE pathtracer_core)
+    add_test(NAME path_integrator_tests COMMAND path_integrator_tests)
+    add_executable(image_tests tests/ImageTests.cpp)
+    target_link_libraries(image_tests PRIVATE pathtracer_core)
+    add_test(NAME image_tests COMMAND image_tests)
 endif()

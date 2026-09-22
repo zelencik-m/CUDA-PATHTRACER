@@ -1,14 +1,17 @@
 #include "image/Image.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <stdexcept>
 
 namespace pathtracer {
 namespace {
 
-int color_channel_to_byte(double channel) {
-    const double clamped = std::clamp(channel, 0.0, 1.0);
+int color_channel_to_byte(double linear_channel) {
+    const double nonnegative = std::max(linear_channel, 0.0);
+    const double gamma_corrected = std::sqrt(nonnegative);
+    const double clamped = std::clamp(gamma_corrected, 0.0, 1.0);
     return static_cast<int>(255.999 * clamped);
 }
 

@@ -66,6 +66,9 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
         } else if (option == "--samples-per-pixel") {
             arguments.config.samples_per_pixel = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
+        } else if (option == "--max-bounces") {
+            arguments.config.max_bounces = parse_positive_integer(
+                require_value(index, argc, argv, option), option);
         } else if (option == "--seed") {
             arguments.config.seed = parse_seed(
                 require_value(index, argc, argv, option));
@@ -85,7 +88,8 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "  -w, --width <pixels>   Image width (default: 400)\n"
         << "      --height <pixels>  Image height (default: 225)\n"
         << "  -o, --output <path>    Output PPM path (default: image.ppm)\n"
-        << "      --samples-per-pixel <count>  Samples per pixel (default: 1)\n"
+        << "      --samples-per-pixel <count>  Samples per pixel (default: 10)\n"
+        << "      --max-bounces <count>  Maximum surface bounces (default: 10)\n"
         << "      --seed <value>     Random seed (default: 42)\n"
         << "  -h, --help             Show this help message\n";
 }

@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <random>
 
+#include "math/Vec3.h"
+
 namespace pathtracer {
 
 class Sampler {
@@ -14,6 +16,10 @@ public:
     [[nodiscard]] double next_1d() {
         return distribution_(generator_);
     }
+
+    // Returns a unit direction distributed with probability cos(theta) / pi
+    // over the hemisphere around normal.
+    [[nodiscard]] Vec3 sample_cosine_hemisphere(const Vec3& normal);
 
 private:
     std::mt19937 generator_;

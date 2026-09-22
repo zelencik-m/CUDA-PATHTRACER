@@ -70,20 +70,22 @@ void test_camera() {
 
 void test_render_viewpoints() {
     Scene scene;
-    const Color albedo{0.2, 0.4, 0.6};
+    // A black surface stays black under path tracing. If one of these camera
+    // rays misses the sphere, it returns the non-black sky instead.
+    const Color albedo{0.0, 0.0, 0.0};
     const auto material = scene.add_material(Lambertian{albedo});
     scene.add_sphere(Sphere{Point3{0, 0, -3}, 1, material});
     scene.add_sphere(Sphere{Point3{0, 0, -6}, 1, material});
     RenderConfig config;
     config.width = config.height = 1;
     config.samples_per_pixel = 1;
-    check(near(render(scene, config).pixel(0, 0), albedo), "default view material");
+    check(near(render(scene, config).pixel(0, 0), albedo), "default view hits sphere");
     config.camera_position = Point3{3, 0, -3};
     config.camera_target = Point3{0, 0, -3};
-    check(near(render(scene, config).pixel(0, 0), albedo), "side view material");
+    check(near(render(scene, config).pixel(0, 0), albedo), "side view hits sphere");
     config.camera_position = Point3{0, 3, -3};
     config.camera_up = Vec3{0, 0, -1};
-    check(near(render(scene, config).pixel(0, 0), albedo), "top view material");
+    check(near(render(scene, config).pixel(0, 0), albedo), "top view hits sphere");
 }
 }  // namespace
 
