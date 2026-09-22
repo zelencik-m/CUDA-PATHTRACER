@@ -11,7 +11,10 @@ public:
            const Point3& target = Point3{0.0, 0.0, -1.0},
            const Vec3& up = Vec3{0.0, 1.0, 0.0});
 
-    [[nodiscard]] Ray ray_for_pixel(int x, int y) const;
+    [[nodiscard]] Ray ray_for_pixel(
+    int x, int y,
+    double offset_x = 0.0,
+    double offset_y = 0.0) const;
 
 private:
     Point3 origin_;

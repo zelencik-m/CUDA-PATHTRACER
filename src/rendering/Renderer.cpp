@@ -1,5 +1,7 @@
 #include "rendering/Renderer.h"
 
+#include <stdexcept>
+#include "rendering/Sampler.h"
 #include "image/Color.h"
 #include "rendering/Camera.h"
 
@@ -23,14 +25,38 @@ Image render(const Scene& scene, const RenderConfig& config) {
                         config.camera_position, config.camera_target, config.camera_up);
     const Color background_color{0.5, 0.7, 1.0};
 
+    if (config.samples_per_pixel <= 0) {
+        throw std::invalid_argument("samples_per_pixel must be positive");
+    }
+
+    Sampler sampler{config.seed};
+
     for (int y = 0; y < config.height; ++y) {
         for (int x = 0; x < config.width; ++x) {
-            const Ray ray = camera.ray_for_pixel(x, y);
-            const HitRecord hit_record = scene.intersect(ray);
+            Color accumulated{0.0, 0.0, 0.0};
+
+            for (int sample = 0; sample < config.samples_per_pixel; ++sample) {
+                double offset_x = 0.0;
+                double offset_y = 0.0;
+
+                // Preserve the existing center-ray reference at one sample.
+                if (config.samples_per_pixel > 1) {
+                    offset_x = sampler.next_1d() - 0.5;
+                    offset_y = sampler.next_1d() - 0.5;
+                }
+
+                const Ray ray =
+                    camera.ray_for_pixel(x, y, offset_x, offset_y);
+                const HitRecord hit_record = scene.intersect(ray);
+
+                accumulated += hit_record.hit
+                    ? normal_color(hit_record)
+                    : background_color;
+            }
+
             image.set_pixel(
-                x,
-                y,
-                hit_record.hit ? normal_color(hit_record) : background_color);
+                x, y,
+                accumulated / static_cast<double>(config.samples_per_pixel));
         }
     }
 

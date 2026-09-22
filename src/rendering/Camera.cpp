@@ -75,13 +75,16 @@ Camera::Camera(
         + 0.5 * (pixel_delta_x_ + pixel_delta_y_);
 }
 
-Ray Camera::ray_for_pixel(int x, int y) const {
-    const Point3 pixel_center =
-        upper_left_corner_
-        + static_cast<double>(x) * pixel_delta_x_
-        + static_cast<double>(y) * pixel_delta_y_;
+Ray Camera::ray_for_pixel(
+    int x, int y,
+    double offset_x, double offset_y) const {
 
-    return Ray{origin_, normalize(pixel_center - origin_)};
+    const Point3 sample_position =
+        upper_left_corner_
+        + (static_cast<double>(x) + offset_x) * pixel_delta_x_
+        + (static_cast<double>(y) + offset_y) * pixel_delta_y_;
+
+    return Ray{origin_, normalize(sample_position - origin_)};
 }
 
 }  // namespace pathtracer

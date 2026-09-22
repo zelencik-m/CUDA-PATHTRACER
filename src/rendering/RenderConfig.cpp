@@ -30,6 +30,19 @@ std::string_view require_value(int& index, int argc, char* argv[], std::string_v
 
 }  // namespace
 
+std::uint32_t parse_seed(std::string_view value) {
+    std::uint32_t result{};
+    const auto [end, error] =
+        std::from_chars(value.data(), value.data() + value.size(), result);
+
+    if (error != std::errc{} || end != value.data() + value.size()) {
+        throw std::invalid_argument(
+            "--seed expects an integer from 0 to 4294967295");
+    }
+
+    return result;
+}
+
 ParsedArguments parse_arguments(int argc, char* argv[]) {
     ParsedArguments arguments;
 
@@ -50,6 +63,12 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
                 throw std::invalid_argument(std::string(option) + " expects a non-empty path");
             }
             arguments.config.output_path = value;
+        } else if (option == "--samples-per-pixel") {
+            arguments.config.samples_per_pixel = parse_positive_integer(
+                require_value(index, argc, argv, option), option);
+        } else if (option == "--seed") {
+            arguments.config.seed = parse_seed(
+                require_value(index, argc, argv, option));
         } else {
             throw std::invalid_argument("unknown option '" + std::string(option) + "'");
         }
@@ -66,7 +85,10 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "  -w, --width <pixels>   Image width (default: 400)\n"
         << "      --height <pixels>  Image height (default: 225)\n"
         << "  -o, --output <path>    Output PPM path (default: image.ppm)\n"
+        << "      --samples-per-pixel <count>  Samples per pixel (default: 1)\n"
+        << "      --seed <value>     Random seed (default: 42)\n"
         << "  -h, --help             Show this help message\n";
 }
+
 
 }  // namespace pathtracer
