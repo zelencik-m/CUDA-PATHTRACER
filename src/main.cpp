@@ -2,6 +2,7 @@
 #include <iostream>
 
 #include "geometry/Sphere.h"
+#include "materials/Lambertian.h"
 #include "rendering/Renderer.h"
 
 int main(int argc, char* argv[]) {
@@ -13,8 +14,17 @@ int main(int argc, char* argv[]) {
         }
 
         pathtracer::Scene scene;
-        scene.add_sphere(pathtracer::Sphere{pathtracer::Point3{0.8, 0.0, -1.0}, 0.5});
-        scene.add_sphere(pathtracer::Sphere{pathtracer::Point3{-0.8, 0.0, -1.0}, 0.5});
+        const auto red = scene.add_material(
+            pathtracer::Lambertian{pathtracer::Color{0.8, 0.1, 0.1}});
+        const auto blue = scene.add_material(
+            pathtracer::Lambertian{pathtracer::Color{0.1, 0.2, 0.8}});
+
+        scene.add_sphere(pathtracer::Sphere{
+            pathtracer::Point3{0.8, 0.0, -1.0}, 0.5, red});
+        scene.add_sphere(pathtracer::Sphere{
+            pathtracer::Point3{-0.8, 0.0, -1.0}, 0.5, blue});
+        scene.add_sphere(pathtracer::Sphere{
+            pathtracer::Point3{0.0, 0.0, -1.2}, 0.5, red});
 
         pathtracer::Image image = pathtracer::render(scene, arguments.config);
         image.write_ppm(arguments.config.output_path);

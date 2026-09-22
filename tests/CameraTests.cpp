@@ -70,17 +70,20 @@ void test_camera() {
 
 void test_render_viewpoints() {
     Scene scene;
-    scene.add_sphere(Sphere{Point3{0, 0, -3}, 1});
-    scene.add_sphere(Sphere{Point3{0, 0, -6}, 1});
+    const Color albedo{0.2, 0.4, 0.6};
+    const auto material = scene.add_material(Lambertian{albedo});
+    scene.add_sphere(Sphere{Point3{0, 0, -3}, 1, material});
+    scene.add_sphere(Sphere{Point3{0, 0, -6}, 1, material});
     RenderConfig config;
     config.width = config.height = 1;
-    check(near(render(scene, config).pixel(0, 0), Color{0.5, 0.5, 1}), "default view normal");
+    config.samples_per_pixel = 1;
+    check(near(render(scene, config).pixel(0, 0), albedo), "default view material");
     config.camera_position = Point3{3, 0, -3};
     config.camera_target = Point3{0, 0, -3};
-    check(near(render(scene, config).pixel(0, 0), Color{1, 0.5, 0.5}), "side view normal");
+    check(near(render(scene, config).pixel(0, 0), albedo), "side view material");
     config.camera_position = Point3{0, 3, -3};
     config.camera_up = Vec3{0, 0, -1};
-    check(near(render(scene, config).pixel(0, 0), Color{0.5, 1, 0.5}), "top view normal");
+    check(near(render(scene, config).pixel(0, 0), albedo), "top view material");
 }
 }  // namespace
 

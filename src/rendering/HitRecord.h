@@ -1,7 +1,7 @@
 #pragma once
 
 #include "geometry/Ray.h"
-
+#include "materials/Material.h"
 
 namespace pathtracer {
 
@@ -9,6 +9,7 @@ namespace pathtracer {
         Point3 point;
         Vec3 normal;
         double t{0.0};
+        MaterialId material_id{invalid_material_id};
         bool front_face{false};
         bool hit{false};
 

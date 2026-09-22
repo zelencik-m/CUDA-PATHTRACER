@@ -1,6 +1,8 @@
 #include "rendering/Renderer.h"
 
+#include <limits>
 #include <stdexcept>
+#include <variant>
 #include "rendering/Sampler.h"
 #include "image/Color.h"
 #include "rendering/Camera.h"
@@ -9,12 +11,14 @@ namespace pathtracer {
 
 namespace {
 
-Color normal_color(const HitRecord& hit_record) {
-    return 0.5 * Color{
-        hit_record.normal.x() + 1.0,
-        hit_record.normal.y() + 1.0,
-        hit_record.normal.z() + 1.0
-    };
+constexpr double minimum_hit_distance = 0.001;
+
+Color material_color(const Scene& scene, const HitRecord& hit_record) {
+    return std::visit(
+        [](const auto& material) -> Color {
+            return material.albedo;
+        },
+        scene.material(hit_record.material_id));
 }
 
 }  // namespace
@@ -47,10 +51,12 @@ Image render(const Scene& scene, const RenderConfig& config) {
 
                 const Ray ray =
                     camera.ray_for_pixel(x, y, offset_x, offset_y);
-                const HitRecord hit_record = scene.intersect(ray);
+                const HitRecord hit_record = scene.intersect(
+                    ray, minimum_hit_distance,
+                    std::numeric_limits<double>::infinity());
 
                 accumulated += hit_record.hit
-                    ? normal_color(hit_record)
+                    ? material_color(scene, hit_record)
                     : background_color;
             }
 

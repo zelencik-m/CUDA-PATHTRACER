@@ -24,8 +24,9 @@ Renderer options can be passed through the script:
 ./run.sh --width 800 --height 450 --output image.ppm
 ```
 
-Run `./run.sh --help` to see all options. The current renderer draws a
-normal-colored spheres over a solid blue background.
+Run `./run.sh --help` to see all options. The current renderer draws spheres
+using their material albedo over a solid blue background. Lighting and material
+scattering will be introduced with path tracing.
 
 Camera settings are currently configured in C++. Copy `arguments.config` in
 `main.cpp` before calling `render`, then set the viewpoint:

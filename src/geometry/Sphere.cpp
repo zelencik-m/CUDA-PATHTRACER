@@ -5,16 +5,16 @@
 
 namespace pathtracer {
 
-    Sphere::Sphere(const Point3& center, double radius)
-        : center_(center), radius_(radius) {
+    Sphere::Sphere(
+        const Point3& center, double radius, MaterialId material_id)
+        : center_(center), radius_(radius), material_id_(material_id) {
         if (radius <= 0.0) {
             throw std::invalid_argument("sphere radius must be positive");
         }
     }
 
-    HitRecord Sphere::intersect(const Ray& ray) const noexcept {
-        constexpr double minimum_hit_distance = 0.001;
-
+    HitRecord Sphere::intersect(
+        const Ray& ray, double t_min, double t_max) const noexcept {
         const Vec3 oc = ray.origin() - center_;
         const double a = ray.direction().length_squared();
         if (a == 0.0) {
@@ -32,9 +32,9 @@ namespace pathtracer {
         const double sqrt_discriminant = std::sqrt(discriminant);
         double root = (-half_b - sqrt_discriminant) / a;
 
-        if (root < minimum_hit_distance) {
+        if (root < t_min || root >= t_max) {
             root = (-half_b + sqrt_discriminant) / a;
-            if (root < minimum_hit_distance) {
+            if (root < t_min || root >= t_max) {
                 return {};
             }
         }
@@ -43,9 +43,14 @@ namespace pathtracer {
         hit_record.hit = true;
         hit_record.t = root;
         hit_record.point = ray.at(root);
+        hit_record.material_id = material_id_;
         const Vec3 outward_normal = (hit_record.point - center_) / radius_;
         hit_record.set_face_normal(ray, outward_normal);
         return hit_record;
+    }
+
+    MaterialId Sphere::material_id() const noexcept {
+        return material_id_;
     }
 
 }
