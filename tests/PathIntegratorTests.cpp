@@ -3,7 +3,9 @@
 #include <stdexcept>
 
 #include "geometry/Sphere.h"
+#include "materials/Dielectric.h"
 #include "materials/Lambertian.h"
+#include "materials/Metal.h"
 #include "rendering/PathIntegrator.h"
 #include "rendering/Sampler.h"
 #include "scene/Scene.h"
@@ -64,6 +66,50 @@ void test_black_diffuse_surface() {
           "black diffuse surface should have zero throughput");
 }
 
+void test_metal_reflects_tinted_sky() {
+    Scene scene;
+    const Color reflectance{0.8, 0.6, 0.2};
+    const auto metal = scene.add_material(Metal{reflectance});
+    scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, metal});
+
+    const PathIntegrator integrator{scene, 1};
+    Sampler sampler{42};
+    const Color result = integrator.trace(
+        Ray{Point3{}, Vec3{0, 0, -1}}, sampler);
+    const Color expected = reflectance * Color{0.75, 0.85, 1.0};
+
+    check(near(result, expected),
+          "metal should reflect the sky with its reflectance tint");
+}
+
+void test_glass_transmits_at_normal_incidence() {
+    Scene scene;
+    const auto glass = scene.add_material(Dielectric{1.5});
+    scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, glass});
+
+    const PathIntegrator integrator{scene, 2};
+    Sampler sampler{42};
+    const Color result = integrator.trace(
+        Ray{Point3{}, Vec3{0, 0, -1}}, sampler);
+
+    check(near(result, Color{0.75, 0.85, 1.0}),
+          "glass should transmit through both sphere surfaces");
+}
+
+void test_glass_total_internal_reflection() {
+    Scene scene;
+    const auto glass = scene.add_material(Dielectric{1.5});
+    scene.add_sphere(Sphere{Point3{}, 1.0, glass});
+
+    const PathIntegrator integrator{scene, 4};
+    Sampler sampler{42};
+    const Color result = integrator.trace(
+        Ray{Point3{0, 0, 0.9}, Vec3{1, 0, 0}}, sampler);
+
+    check(near(result, Color{0, 0, 0}),
+          "a ray above the critical angle should remain inside the sphere");
+}
+
 void test_rejects_invalid_bounce_limit() {
     const Scene scene;
     try {
@@ -82,6 +128,9 @@ int main() {
         test_cosine_hemisphere_samples();
         test_sky_gradient();
         test_black_diffuse_surface();
+        test_metal_reflects_tinted_sky();
+        test_glass_transmits_at_normal_incidence();
+        test_glass_total_internal_reflection();
         test_rejects_invalid_bounce_limit();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

@@ -42,6 +42,12 @@ private:
 [[nodiscard]] double dot(const Vec3& lhs, const Vec3& rhs) noexcept;
 [[nodiscard]] Vec3 cross(const Vec3& lhs, const Vec3& rhs) noexcept;
 [[nodiscard]] Vec3 normalize(const Vec3& vector);
+[[nodiscard]] Vec3 reflect(
+    const Vec3& direction, const Vec3& normal) noexcept;
+[[nodiscard]] Vec3 refract(
+    const Vec3& unit_direction,
+    const Vec3& normal,
+    double refraction_ratio) noexcept;
 
 using Point3 = Vec3;
 

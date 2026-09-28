@@ -4,11 +4,13 @@
 #include <limits>
 #include <variant>
 
+#include "materials/Dielectric.h"
 #include "materials/Lambertian.h"
+#include "materials/Metal.h"
 
 namespace pathtracer {
 
-using Material = std::variant<Lambertian>;
+using Material = std::variant<Lambertian, Metal, Dielectric>;
 using MaterialId = std::size_t;
 
 inline constexpr MaterialId invalid_material_id =

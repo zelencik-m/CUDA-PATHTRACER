@@ -1,17 +1,17 @@
 #pragma once
 
-#include "geometry/Ray.h"
+#include "geometry/Hittable.h"
 #include "materials/Material.h"
 #include "rendering/HitRecord.h"
 
 namespace pathtracer {
 
-    class Sphere {
+    class Sphere : public Hittable {
     public:
         Sphere(const Point3& center, double radius, MaterialId material_id);
 
         [[nodiscard]] HitRecord intersect(
-            const Ray& ray, double t_min, double t_max) const noexcept;
+            const Ray& ray, double t_min, double t_max) const noexcept override;
         [[nodiscard]] MaterialId material_id() const noexcept;
 
     private:

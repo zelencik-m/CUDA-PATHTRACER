@@ -1,5 +1,6 @@
 #include "math/Vec3.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
@@ -119,6 +120,24 @@ Vec3 cross(const Vec3& lhs, const Vec3& rhs) noexcept {
 
 Vec3 normalize(const Vec3& vector) {
     return vector.normalized();
+}
+
+Vec3 reflect(const Vec3& direction, const Vec3& normal) noexcept {
+    return direction - 2.0 * dot(direction, normal) * normal;
+}
+
+Vec3 refract(
+    const Vec3& unit_direction,
+    const Vec3& normal,
+    double refraction_ratio) noexcept {
+
+    const double cos_theta =
+        std::min(dot(-unit_direction, normal), 1.0);
+    const Vec3 perpendicular =
+        refraction_ratio * (unit_direction + cos_theta * normal);
+    const Vec3 parallel =
+        -std::sqrt(std::abs(1.0 - perpendicular.length_squared())) * normal;
+    return perpendicular + parallel;
 }
 
 }  // namespace pathtracer

@@ -1,10 +1,14 @@
 #include "rendering/PathIntegrator.h"
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <variant>
 
+#include "materials/Dielectric.h"
 #include "materials/Lambertian.h"
+#include "materials/Metal.h"
 #include "rendering/HitRecord.h"
 #include "rendering/Sampler.h"
 #include "scene/Scene.h"
@@ -20,6 +24,17 @@ Color sky_color(const Ray& ray) {
     const Color bottom{1.0, 1.0, 1.0};
     const Color top{0.5, 0.7, 1.0};
     return (1.0 - blend) * bottom + blend * top;
+}
+
+double schlick_reflectance(
+    double cosine, double index_of_refraction) noexcept {
+
+    double reflectance_at_normal_incidence =
+        (1.0 - index_of_refraction) / (1.0 + index_of_refraction);
+    reflectance_at_normal_incidence *= reflectance_at_normal_incidence;
+    return reflectance_at_normal_incidence
+        + (1.0 - reflectance_at_normal_incidence)
+            * std::pow(1.0 - cosine, 5.0);
 }
 
 }  // namespace
@@ -49,14 +64,42 @@ Color PathIntegrator::trace(const Ray& camera_ray, Sampler& sampler) const {
             return Color{0.0, 0.0, 0.0};
         }
 
-        const Lambertian& material =
-            std::get<Lambertian>(scene_.material(hit.material_id));
-        throughput = throughput * material.albedo;
+        const Material& material = scene_.material(hit.material_id);
+        if (const auto* lambertian = std::get_if<Lambertian>(&material)) {
+            throughput = throughput * lambertian->albedo;
+            ray = Ray{
+                hit.point,
+                sampler.sample_cosine_hemisphere(hit.normal),
+            };
+        } else if (const auto* metal = std::get_if<Metal>(&material)) {
+            throughput = throughput * metal->reflectance;
+            ray = Ray{
+                hit.point,
+                reflect(ray.direction(), hit.normal),
+            };
+        } else if (const auto* dielectric = std::get_if<Dielectric>(&material)) {
+            const Vec3 unit_direction = normalize(ray.direction());
+            const double refraction_ratio = hit.front_face
+                ? 1.0 / dielectric->index_of_refraction
+                : dielectric->index_of_refraction;
 
-        ray = Ray{
-            hit.point,
-            sampler.sample_cosine_hemisphere(hit.normal),
-        };
+            const double cos_theta =
+                std::min(dot(-unit_direction, hit.normal), 1.0);
+            const double sin_theta =
+                std::sqrt(std::max(0.0, 1.0 - cos_theta * cos_theta));
+            const bool cannot_refract = refraction_ratio * sin_theta > 1.0;
+            const bool should_reflect = cannot_refract
+                || schlick_reflectance(
+                       cos_theta, dielectric->index_of_refraction)
+                    > sampler.next_1d();
+
+            ray = Ray{
+                hit.point,
+                should_reflect
+                    ? reflect(unit_direction, hit.normal)
+                    : refract(unit_direction, hit.normal, refraction_ratio),
+            };
+        }
     }
 
     return Color{0.0, 0.0, 0.0};

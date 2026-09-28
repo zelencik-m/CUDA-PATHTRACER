@@ -24,6 +24,24 @@ int main() {
     assert(pathtracer::cross(first, second) == Vec3(-3.0, 6.0, -3.0));
     assert(approximately_equal(Vec3{3.0, 4.0, 0.0}.length(), 5.0));
 
+    const Vec3 reflected = pathtracer::reflect(
+        pathtracer::normalize(Vec3{1.0, -1.0, 0.0}),
+        Vec3{0.0, 1.0, 0.0});
+    const Vec3 expected_reflection =
+        pathtracer::normalize(Vec3{1.0, 1.0, 0.0});
+    assert((reflected - expected_reflection).length() < 1e-12);
+
+    const Vec3 refracted = pathtracer::refract(
+        pathtracer::normalize(Vec3{0.5, -std::sqrt(3.0) / 2.0, 0.0}),
+        Vec3{0.0, 1.0, 0.0},
+        1.0 / 1.5);
+    const double expected_sine = 1.0 / 3.0;
+    assert(approximately_equal(refracted.x(), expected_sine));
+    assert(approximately_equal(
+        refracted.y(), -std::sqrt(1.0 - expected_sine * expected_sine)));
+    assert(approximately_equal(refracted.z(), 0.0));
+    assert(approximately_equal(refracted.length(), 1.0));
+
     const Vec3 normalized = Vec3{0.0, 3.0, 4.0}.normalized();
     assert(approximately_equal(normalized.x(), 0.0));
     assert(approximately_equal(normalized.y(), 0.6));
