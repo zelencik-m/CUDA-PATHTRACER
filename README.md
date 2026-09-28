@@ -92,6 +92,45 @@ this basic floating-point implementation does not guarantee watertight shared
 edges for arbitrary geometry. Scene traversal keeps the first hit at an exact
 distance tie, checking spheres before triangles.
 
+## Indexed triangle meshes
+
+`TriangleMesh` owns a vertex array and faces that refer to three vertex indices.
+All faces in one mesh use the same scene material. Construction checks indices,
+finite coordinates, and nonzero face area, then caches each flat face normal.
+The initial implementation tests faces one by one; acceleration structures
+remain a later step.
+
+### Loading OBJ files
+
+`load_obj` reads vertex positions and polygon faces into a `TriangleMesh`:
+
+```cpp
+#include "geometry/ObjLoader.h"
+
+const pathtracer::TriangleMesh mesh =
+    pathtracer::load_obj("assets/model.obj", material_id);
+scene.add_triangle_mesh(mesh);
+```
+
+The loader supports positive and negative vertex indices, the common `v`,
+`v/vt`, `v//vn`, and `v/vt/vn` face forms, and fan triangulation for planar
+convex polygons. Texture coordinates, normals, groups, and material assignments
+are ignored because `TriangleMesh` stores positions and one material for the
+whole mesh. Concave and non-planar polygons are rejected so fan triangulation
+cannot silently change their shape. Malformed geometry raises
+`std::invalid_argument`; file open/read failures raise `std::runtime_error`.
+The default scene loads its violet foreground cube from `assets/cube.obj`; CMake
+embeds the source asset directory in the renderer so the example runs from any
+working directory.
+
+```cpp
+scene.add_triangle_mesh(pathtracer::TriangleMesh{
+    {pathtracer::Point3{-1.0, 0.0, -2.0},
+     pathtracer::Point3{1.0, 0.0, -2.0},
+     pathtracer::Point3{0.0, 1.0, -2.0}},
+    {{0, 1, 2}}, material_id});
+```
+
 ## Test
 
 ```sh

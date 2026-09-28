@@ -1,8 +1,12 @@
 #include <exception>
+#include <filesystem>
 #include <iostream>
+#include <vector>
 
+#include "geometry/ObjLoader.h"
 #include "geometry/Sphere.h"
 #include "geometry/Triangle.h"
+#include "geometry/TriangleMesh.h"
 #include "materials/Dielectric.h"
 #include "materials/Lambertian.h"
 #include "materials/Metal.h"
@@ -92,6 +96,22 @@ int main(int argc, char* argv[]) {
             pathtracer::Point3{1.55, -0.45, -0.35},
             pathtracer::Point3{2.55, -0.45, -0.65},
             pathtracer::Point3{2.05, 0.90, -0.50}, yellow_diffuse});
+
+        // A small indexed tetrahedron demonstrates shared vertices and mesh
+        // traversal in the same scene as standalone triangles and spheres.
+        scene.add_triangle_mesh(pathtracer::TriangleMesh{
+            std::vector<pathtracer::Point3>{
+                {-2.70, -0.38, -0.45}, {-1.90, -0.38, -0.45},
+                {-2.30, 0.42, -0.45}, {-2.30, -0.05, 0.25}},
+            std::vector<pathtracer::TriangleMesh::Face>{
+                {0, 2, 1}, {0, 1, 3}, {1, 2, 3}, {2, 0, 3}},
+            yellow_diffuse});
+
+        // The source-tree asset path is supplied by CMake, so this also works
+        // when the renderer is launched from a different working directory.
+        scene.add_triangle_mesh(pathtracer::load_obj(
+            std::filesystem::path{PATHTRACER_ASSET_DIR} / "cube.obj",
+            violet_diffuse));
 
         auto config = arguments.config;
         config.camera_position = pathtracer::Point3{3.2, 1.6, 2.8};

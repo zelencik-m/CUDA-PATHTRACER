@@ -29,6 +29,13 @@ void Scene::add_triangle(const Triangle& triangle) {
     triangles_.push_back(triangle);
 }
 
+void Scene::add_triangle_mesh(const TriangleMesh& mesh) {
+    if (mesh.material_id() >= materials_.size()) {
+        throw std::invalid_argument("triangle mesh references an unknown material");
+    }
+    triangle_meshes_.push_back(mesh);
+}
+
 HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max) const noexcept {
     HitRecord closest_hit;
 
@@ -48,6 +55,14 @@ HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max) const noe
         }
     }
 
+    for (const TriangleMesh& mesh : triangle_meshes_) {
+        const HitRecord candidate = mesh.intersect(ray, t_min, t_max);
+        if (candidate.hit) {
+            closest_hit = candidate;
+            t_max = candidate.t;
+        }
+    }
+
     return closest_hit;
 }
 
@@ -57,6 +72,10 @@ const std::vector<Sphere>& Scene::spheres() const noexcept {
 
 const std::vector<Triangle>& Scene::triangles() const noexcept {
     return triangles_;
+}
+
+const std::vector<TriangleMesh>& Scene::triangle_meshes() const noexcept {
+    return triangle_meshes_;
 }
 
 }  // namespace pathtracer

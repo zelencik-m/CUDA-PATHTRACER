@@ -8,8 +8,11 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(pathtracer_core
     src/geometry/Ray.cpp
+    src/geometry/ObjLoader.cpp
     src/geometry/Sphere.cpp
     src/geometry/Triangle.cpp
+    src/geometry/TriangleIntersection.cpp
+    src/geometry/TriangleMesh.cpp
     src/image/Image.cpp
     src/math/Vec3.cpp
     src/rendering/Camera.cpp
@@ -32,6 +35,9 @@ target_compile_options(pathtracer_core
 
 add_executable(pathtracer src/main.cpp)
 target_link_libraries(pathtracer PRIVATE pathtracer_core)
+target_compile_definitions(pathtracer PRIVATE
+    PATHTRACER_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
+)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -47,6 +53,12 @@ if(BUILD_TESTING)
     add_executable(triangle_tests tests/TriangleTests.cpp)
     target_link_libraries(triangle_tests PRIVATE pathtracer_core)
     add_test(NAME triangle_tests COMMAND triangle_tests)
+    add_executable(triangle_mesh_tests tests/TriangleMeshTests.cpp)
+    target_link_libraries(triangle_mesh_tests PRIVATE pathtracer_core)
+    add_test(NAME triangle_mesh_tests COMMAND triangle_mesh_tests)
+    add_executable(obj_loader_tests tests/ObjLoaderTests.cpp)
+    target_link_libraries(obj_loader_tests PRIVATE pathtracer_core)
+    add_test(NAME obj_loader_tests COMMAND obj_loader_tests)
     add_executable(scene_tests tests/SceneTests.cpp)
     target_link_libraries(scene_tests PRIVATE pathtracer_core)
     add_test(NAME scene_tests COMMAND scene_tests)
