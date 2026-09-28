@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(pathtracer_core
     src/geometry/Ray.cpp
     src/geometry/Sphere.cpp
+    src/geometry/Triangle.cpp
     src/image/Image.cpp
     src/math/Vec3.cpp
     src/rendering/Camera.cpp
@@ -43,6 +44,9 @@ if(BUILD_TESTING)
     add_executable(sphere_tests tests/SphereTests.cpp)
     target_link_libraries(sphere_tests PRIVATE pathtracer_core)
     add_test(NAME sphere_tests COMMAND sphere_tests)
+    add_executable(triangle_tests tests/TriangleTests.cpp)
+    target_link_libraries(triangle_tests PRIVATE pathtracer_core)
+    add_test(NAME triangle_tests COMMAND triangle_tests)
     add_executable(scene_tests tests/SceneTests.cpp)
     target_link_libraries(scene_tests PRIVATE pathtracer_core)
     add_test(NAME scene_tests COMMAND scene_tests)

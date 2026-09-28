@@ -2,6 +2,7 @@
 #include <iostream>
 
 #include "geometry/Sphere.h"
+#include "geometry/Triangle.h"
 #include "materials/Dielectric.h"
 #include "materials/Lambertian.h"
 #include "materials/Metal.h"
@@ -84,6 +85,13 @@ int main(int argc, char* argv[]) {
             pathtracer::Point3{-0.75, -0.32, -3.15}, 0.18, copper_metal});
         scene.add_sphere(pathtracer::Sphere{
             pathtracer::Point3{0.45, -0.24, -3.25}, 0.26, glass_material});
+
+        // Upright foreground triangle makes its flat face and straight edges
+        // easy to compare with the surrounding spheres.
+        scene.add_triangle(pathtracer::Triangle{
+            pathtracer::Point3{1.55, -0.45, -0.35},
+            pathtracer::Point3{2.55, -0.45, -0.65},
+            pathtracer::Point3{2.05, 0.90, -0.50}, yellow_diffuse});
 
         auto config = arguments.config;
         config.camera_position = pathtracer::Point3{3.2, 1.6, 2.8};

@@ -52,6 +52,46 @@ cmake -S . -B build
 cmake --build build
 ```
 
+## Triangles
+
+Add a flat-shaded triangle using three vertices and an existing scene material:
+
+```cpp
+scene.add_triangle(pathtracer::Triangle{
+    pathtracer::Point3{-1.0, 0.0, -2.0},
+    pathtracer::Point3{1.0, 0.0, -2.0},
+    pathtracer::Point3{0.0, 1.0, -2.0}, material_id});
+```
+
+The intersection uses the edge-based Möller–Trumbore algorithm. Write
+`e1 = B - A`, `e2 = C - A`, and `s = O - A`. The ray equation becomes
+`s = u*e1 + v*e2 - t*D`. Taking dot products with cross products eliminates
+two unknowns at a time:
+
+```text
+p   = cross(D, e2)
+det = dot(e1, p)
+u   = dot(s, p) / det
+q   = cross(s, e1)
+v   = dot(D, q) / det
+t   = dot(e2, q) / det
+```
+
+A zero determinant means there is no unique intersection: parallel, coplanar,
+and zero-direction rays return a miss. Both determinant signs are accepted,
+allowing hits from either side. A hit requires `u >= 0`, `v >= 0`,
+`u + v <= 1`, and `t_min <= t < t_max`. Directions need not be normalized.
+No fixed determinant epsilon is used, since it would depend on triangle and
+ray-direction scale. Very shallow angles can still amplify rounding error.
+
+The unit normal is `normalize(cross(e1, e2))`, so vertex winding defines the
+front side. It is passed to `set_face_normal`, which orients the recorded normal
+against the incoming ray. Zero-area triangles (collinear or repeated vertices)
+throw `std::invalid_argument` at construction. Edges and vertices are included;
+this basic floating-point implementation does not guarantee watertight shared
+edges for arbitrary geometry. Scene traversal keeps the first hit at an exact
+distance tie, checking spheres before triangles.
+
 ## Test
 
 ```sh

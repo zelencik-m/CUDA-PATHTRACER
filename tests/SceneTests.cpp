@@ -78,4 +78,30 @@ int main() {
         unknown_material_threw = true;
     }
     assert(unknown_material_threw);
+
+    // Mixed geometry must still return the nearest hit and its material.
+    scene.add_triangle(pathtracer::Triangle{
+        Point3{-1.0, -1.0, -0.25}, Point3{1.0, -1.0, -0.25},
+        Point3{0.0, 1.0, -0.25}, red});
+    scene.add_triangle(pathtracer::Triangle{
+        Point3{-1.0, -1.0, -4.0}, Point3{1.0, -1.0, -4.0},
+        Point3{0.0, 1.0, -4.0}, blue});
+    assert(scene.triangles().size() == 2);
+    const auto triangle_hit = scene.intersect(forward_ray, t_min, t_max);
+    assert(triangle_hit.hit && triangle_hit.t == 0.25);
+    assert(triangle_hit.material_id == red);
+    const auto sphere_hit = scene.intersect(forward_ray, 0.3, t_max);
+    assert(sphere_hit.hit && sphere_hit.t == 0.5);
+    assert(sphere_hit.material_id == blue);
+
+    unknown_material_threw = false;
+    try {
+        scene.add_triangle(pathtracer::Triangle{
+            Point3{}, Point3{1.0, 0.0, 0.0}, Point3{0.0, 1.0, 0.0},
+            pathtracer::invalid_material_id});
+    } catch (const std::invalid_argument&) {
+        unknown_material_threw = true;
+    }
+    assert(unknown_material_threw);
+    assert(scene.triangles().size() == 2);
 }
