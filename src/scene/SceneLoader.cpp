@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "geometry/ObjLoader.h"
+#include "geometry/Sphere.h"
 #include "geometry/Triangle.h"
 #include "geometry/TriangleMesh.h"
 #include "materials/Dielectric.h"
@@ -218,18 +219,18 @@ LoadedScene load_scene(const std::filesystem::path& path) {
                                   : vector_value(position_field->value(), where + ".position");
         try {
             if (type == "sphere") {
-                loaded.scene.add_sphere(Sphere{
+                loaded.scene.add_hittable(Sphere{
                     vector_value(required(object, "center", where), where + ".center") + position,
                     number_value(required(object, "radius", where), where + ".radius"), id});
             } else if (type == "triangle") {
-                loaded.scene.add_triangle(Triangle{
+                loaded.scene.add_hittable(Triangle{
                     vector_value(required(object, "a", where), where + ".a") + position,
                     vector_value(required(object, "b", where), where + ".b") + position,
                     vector_value(required(object, "c", where), where + ".c") + position, id});
             } else if (type == "mesh") {
                 auto vertices = vertices_value(required(object, "vertices", where), where + ".vertices");
                 for (Point3& vertex : vertices) vertex += position;
-                loaded.scene.add_triangle_mesh(TriangleMesh{
+                loaded.scene.add_hittable(TriangleMesh{
                     std::move(vertices),
                     faces_value(required(object, "faces", where), where + ".faces"), id});
             } else if (type == "obj") {
@@ -240,12 +241,12 @@ LoadedScene load_scene(const std::filesystem::path& path) {
                 }
                 auto mesh = load_obj(obj_path, id);
                 if (position == Vec3{0, 0, 0}) {
-                    loaded.scene.add_triangle_mesh(std::move(mesh));
+                    loaded.scene.add_hittable(std::move(mesh));
                 } else {
                     // Meshes are immutable; construct translated geometry once at load time.
                     auto vertices = mesh.vertices();
                     for (Point3& vertex : vertices) vertex += position;
-                    loaded.scene.add_triangle_mesh(TriangleMesh{
+                    loaded.scene.add_hittable(TriangleMesh{
                         std::move(vertices), mesh.faces(), id});
                 }
             } else {

@@ -111,7 +111,7 @@ cmake --build build
 Add a flat-shaded triangle using three vertices and an existing scene material:
 
 ```cpp
-scene.add_triangle(pathtracer::Triangle{
+scene.add_hittable(pathtracer::Triangle{
     pathtracer::Point3{-1.0, 0.0, -2.0},
     pathtracer::Point3{1.0, 0.0, -2.0},
     pathtracer::Point3{0.0, 1.0, -2.0}, material_id});
@@ -144,7 +144,7 @@ against the incoming ray. Zero-area triangles (collinear or repeated vertices)
 throw `std::invalid_argument` at construction. Edges and vertices are included;
 this basic floating-point implementation does not guarantee watertight shared
 edges for arbitrary geometry. Scene traversal keeps the first hit at an exact
-distance tie, checking spheres before triangles.
+distance tie, checking objects in insertion order.
 
 ## Indexed triangle meshes
 
@@ -163,7 +163,7 @@ remain a later step.
 
 const pathtracer::TriangleMesh mesh =
     pathtracer::load_obj("assets/model.obj", material_id);
-scene.add_triangle_mesh(mesh);
+scene.add_hittable(mesh);
 ```
 
 The loader supports positive and negative vertex indices, the common `v`,
@@ -176,7 +176,7 @@ cannot silently change their shape. Malformed geometry raises
 OBJ paths are resolved relative to the JSON scene file.
 
 ```cpp
-scene.add_triangle_mesh(pathtracer::TriangleMesh{
+scene.add_hittable(pathtracer::TriangleMesh{
     {pathtracer::Point3{-1.0, 0.0, -2.0},
      pathtracer::Point3{1.0, 0.0, -2.0},
      pathtracer::Point3{0.0, 1.0, -2.0}},

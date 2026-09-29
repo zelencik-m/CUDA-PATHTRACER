@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "geometry/Sphere.h"
 #include "geometry/Triangle.h"
 #include "geometry/TriangleIntersection.h"
 #include "geometry/TriangleMesh.h"
@@ -118,23 +119,23 @@ int main() {
     Scene scene;
     const MaterialId scene_material = scene.add_material(
         Lambertian{Color{0.3, 0.4, 0.5}});
-    scene.add_triangle_mesh(TriangleMesh{
+    scene.add_hittable(TriangleMesh{
         {a, b, c, near_a, near_b, near_c}, {{0, 1, 2}, {3, 4, 5}},
         scene_material});
-    assert(scene.triangle_meshes().size() == 1);
+    assert(scene.hittables().size() == 1);
     const auto scene_hit = scene.intersect(ray, 0.0, infinity);
     assert(scene_hit.hit && scene_hit.t == 2.0);
     assert(scene_hit.material_id == scene_material);
 
     threw = false;
     try {
-        scene.add_triangle_mesh(TriangleMesh{{a, b, c}, {{0, 1, 2}},
-                                             invalid_material_id});
+        scene.add_hittable(TriangleMesh{{a, b, c}, {{0, 1, 2}},
+                                        invalid_material_id});
     } catch (const std::invalid_argument&) {
         threw = true;
     }
     assert(threw);
-    assert(scene.triangle_meshes().size() == 1);
+    assert(scene.hittables().size() == 1);
 
     // A closed tetrahedron checks mesh traversal against independent
     // standalone triangles for rays entering from outside and starting inside.
@@ -168,16 +169,16 @@ int main() {
         assert(actual.front_face == expected.front_face);
     }
 
-    // Standalone triangles and meshes participate in the same closest-hit
-    // search; existing standalone geometry retains its traversal precedence.
-    scene.add_triangle(Triangle{
+    // Standalone triangles and meshes participate in the same insertion-order
+    // closest-hit search.
+    scene.add_hittable(Triangle{
         Point3{-1.0, -1.0, -1.0}, Point3{1.0, -1.0, -1.0},
         Point3{0.0, 1.0, -1.0}, scene_material});
     const HitRecord mixed_hit = scene.intersect(ray, 0.0, infinity);
     assert(mixed_hit.hit && mixed_hit.t == 1.0);
     assert(mixed_hit.material_id == scene_material);
 
-    scene.add_sphere(Sphere{Point3{0.0, 0.0, -0.5}, 0.25, scene_material});
+    scene.add_hittable(Sphere{Point3{0.0, 0.0, -0.5}, 0.25, scene_material});
     assert(scene.intersect(ray, 0.0, infinity).t == 0.25);
     // Raising t_min excludes the sphere and standalone triangle, leaving
     // the mesh as the closest geometry in this same mixed scene.

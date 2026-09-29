@@ -58,7 +58,7 @@ void test_sky_gradient() {
 void test_black_diffuse_surface() {
     Scene scene;
     const auto black = scene.add_material(Lambertian{Color{0, 0, 0}});
-    scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, black});
+    scene.add_hittable(Sphere{Point3{0, 0, -1}, 0.5, black});
 
     const PathIntegrator integrator{scene, 4};
     Sampler sampler{42};
@@ -71,7 +71,7 @@ void test_metal_reflects_tinted_sky() {
     Scene scene;
     const Color reflectance{0.8, 0.6, 0.2};
     const auto metal = scene.add_material(Metal{reflectance});
-    scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, metal});
+    scene.add_hittable(Sphere{Point3{0, 0, -1}, 0.5, metal});
 
     const PathIntegrator integrator{scene, 1};
     Sampler sampler{42};
@@ -86,7 +86,7 @@ void test_metal_reflects_tinted_sky() {
 void test_glass_transmits_at_normal_incidence() {
     Scene scene;
     const auto glass = scene.add_material(Dielectric{1.5});
-    scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, glass});
+    scene.add_hittable(Sphere{Point3{0, 0, -1}, 0.5, glass});
 
     const PathIntegrator integrator{scene, 2};
     Sampler sampler{42};
@@ -100,7 +100,7 @@ void test_glass_transmits_at_normal_incidence() {
 void test_glass_total_internal_reflection() {
     Scene scene;
     const auto glass = scene.add_material(Dielectric{1.5});
-    scene.add_sphere(Sphere{Point3{}, 1.0, glass});
+    scene.add_hittable(Sphere{Point3{}, 1.0, glass});
 
     const PathIntegrator integrator{scene, 4};
     Sampler sampler{42};
@@ -115,7 +115,7 @@ void test_emission_direct_and_back_face() {
     for (const Color radiance : {Color{6, 4, 2}, Color{0, 0, 0}}) {
         Scene scene;
         const auto light = scene.add_material(Emission{radiance});
-        scene.add_sphere(Sphere{Point3{0, 0, -2}, 0.5, light});
+        scene.add_hittable(Sphere{Point3{0, 0, -2}, 0.5, light});
         const PathIntegrator integrator{scene, 1};
         Sampler sampler{42};
         check(near(integrator.trace(Ray{Point3{}, Vec3{0, 0, -1}}, sampler), radiance),
@@ -132,9 +132,9 @@ void test_scattered_emission_at_bounce_limit() {
         Scene scene;
         const auto scattering = scene.add_material(surface);
         const auto light = scene.add_material(Emission{radiance});
-        scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, scattering});
+        scene.add_hittable(Sphere{Point3{0, 0, -1}, 0.5, scattering});
         // Every scattered ray reaches the enclosing emitter's back face.
-        scene.add_sphere(Sphere{Point3{}, 10.0, light});
+        scene.add_hittable(Sphere{Point3{}, 10.0, light});
         const PathIntegrator integrator{scene, 1};
         Sampler sampler{42};
         check(near(integrator.trace(Ray{Point3{}, Vec3{0, 0, -1}}, sampler), tint * radiance),

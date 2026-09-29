@@ -14,49 +14,21 @@ const Material& Scene::material(MaterialId id) const {
     return materials_.at(id);
 }
 
-void Scene::add_sphere(const Sphere& sphere) {
-    if (sphere.material_id() >= materials_.size()) {
-        throw std::invalid_argument("sphere references an unknown material");
+void Scene::add_hittable(std::unique_ptr<Hittable> hittable) {
+    if (!hittable) {
+        throw std::invalid_argument("cannot add a null hittable");
     }
-
-    spheres_.push_back(sphere);
-}
-
-void Scene::add_triangle(const Triangle& triangle) {
-    if (triangle.material_id() >= materials_.size()) {
-        throw std::invalid_argument("triangle references an unknown material");
+    if (hittable->material_id() >= materials_.size()) {
+        throw std::invalid_argument("hittable references an unknown material");
     }
-    triangles_.push_back(triangle);
-}
-
-void Scene::add_triangle_mesh(const TriangleMesh& mesh) {
-    if (mesh.material_id() >= materials_.size()) {
-        throw std::invalid_argument("triangle mesh references an unknown material");
-    }
-    triangle_meshes_.push_back(mesh);
+    hittables_.push_back(std::move(hittable));
 }
 
 HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max) const noexcept {
     HitRecord closest_hit;
 
-    for (const Sphere& sphere : spheres_) {
-        const HitRecord candidate = sphere.intersect(ray, t_min, t_max);
-        if (candidate.hit) {
-            closest_hit = candidate;
-            t_max = candidate.t;
-        }
-    }
-
-    for (const Triangle& triangle : triangles_) {
-        const HitRecord candidate = triangle.intersect(ray, t_min, t_max);
-        if (candidate.hit) {
-            closest_hit = candidate;
-            t_max = candidate.t;
-        }
-    }
-
-    for (const TriangleMesh& mesh : triangle_meshes_) {
-        const HitRecord candidate = mesh.intersect(ray, t_min, t_max);
+    for (const auto& hittable : hittables_) {
+        const HitRecord candidate = hittable->intersect(ray, t_min, t_max);
         if (candidate.hit) {
             closest_hit = candidate;
             t_max = candidate.t;
@@ -66,16 +38,8 @@ HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max) const noe
     return closest_hit;
 }
 
-const std::vector<Sphere>& Scene::spheres() const noexcept {
-    return spheres_;
-}
-
-const std::vector<Triangle>& Scene::triangles() const noexcept {
-    return triangles_;
-}
-
-const std::vector<TriangleMesh>& Scene::triangle_meshes() const noexcept {
-    return triangle_meshes_;
+const std::vector<std::unique_ptr<Hittable>>& Scene::hittables() const noexcept {
+    return hittables_;
 }
 
 }  // namespace pathtracer
