@@ -1,0 +1,17 @@
+#pragma once
+
+#include <functional>
+
+#include "image/Image.h"
+#include "rendering/RenderConfig.h"
+#include "scene/Scene.h"
+
+namespace pathtracer {
+
+using RenderProgressCallback = std::function<void(int completed_rows, int total_rows)>;
+
+[[nodiscard]] Image render(
+    const Scene& scene, const RenderConfig& config,
+    const RenderProgressCallback& progress_callback = {});
+
+}  // namespace pathtracer
