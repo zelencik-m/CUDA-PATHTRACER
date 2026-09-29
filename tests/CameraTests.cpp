@@ -79,7 +79,18 @@ void test_render_viewpoints() {
     RenderConfig config;
     config.width = config.height = 1;
     config.samples_per_pixel = 1;
-    check(near(render(scene, config).pixel(0, 0), albedo), "default view hits sphere");
+    int expected_completed_rows = 0;
+    const Image default_view = render(
+        scene, config,
+        [&expected_completed_rows](int completed_rows, int total_rows) {
+            check(total_rows == 1, "progress reports total rows");
+            check(completed_rows == expected_completed_rows,
+                  "progress reports rows in order");
+            ++expected_completed_rows;
+        });
+    check(expected_completed_rows == 2,
+          "progress reports the initial and completed states");
+    check(near(default_view.pixel(0, 0), albedo), "default view hits sphere");
     config.camera_position = Point3{3, 0, -3};
     config.camera_target = Point3{0, 0, -3};
     check(near(render(scene, config).pixel(0, 0), albedo), "side view hits sphere");

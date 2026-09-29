@@ -4,6 +4,7 @@
 
 #include "geometry/Sphere.h"
 #include "materials/Dielectric.h"
+#include "materials/Emission.h"
 #include "materials/Lambertian.h"
 #include "materials/Metal.h"
 #include "rendering/PathIntegrator.h"
@@ -110,6 +111,37 @@ void test_glass_total_internal_reflection() {
           "a ray above the critical angle should remain inside the sphere");
 }
 
+void test_emission_direct_and_back_face() {
+    for (const Color radiance : {Color{6, 4, 2}, Color{0, 0, 0}}) {
+        Scene scene;
+        const auto light = scene.add_material(Emission{radiance});
+        scene.add_sphere(Sphere{Point3{0, 0, -2}, 0.5, light});
+        const PathIntegrator integrator{scene, 1};
+        Sampler sampler{42};
+        check(near(integrator.trace(Ray{Point3{}, Vec3{0, 0, -1}}, sampler), radiance),
+              "direct emission should return unclamped radiance without sky contribution");
+        check(near(integrator.trace(Ray{Point3{0, 0, -2}, Vec3{0, 0, 1}}, sampler), radiance),
+              "emission should also be visible from inside a light");
+    }
+}
+
+void test_scattered_emission_at_bounce_limit() {
+    const Color tint{0.8, 0.4, 0.2};
+    const Color radiance{6, 4, 2};
+    for (const Material surface : {Material{Metal{tint}}, Material{Lambertian{tint}}}) {
+        Scene scene;
+        const auto scattering = scene.add_material(surface);
+        const auto light = scene.add_material(Emission{radiance});
+        scene.add_sphere(Sphere{Point3{0, 0, -1}, 0.5, scattering});
+        // Every scattered ray reaches the enclosing emitter's back face.
+        scene.add_sphere(Sphere{Point3{}, 10.0, light});
+        const PathIntegrator integrator{scene, 1};
+        Sampler sampler{42};
+        check(near(integrator.trace(Ray{Point3{}, Vec3{0, 0, -1}}, sampler), tint * radiance),
+              "final bounce must include emission weighted by scattering throughput");
+    }
+}
+
 void test_rejects_invalid_bounce_limit() {
     const Scene scene;
     try {
@@ -131,6 +163,8 @@ int main() {
         test_metal_reflects_tinted_sky();
         test_glass_transmits_at_normal_incidence();
         test_glass_total_internal_reflection();
+        test_emission_direct_and_back_face();
+        test_scattered_emission_at_bounce_limit();
         test_rejects_invalid_bounce_limit();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.20)
 
 project(cuda_pathtracer VERSION 0.1.0 LANGUAGES CXX)
 
+find_package(Boost 1.75 CONFIG REQUIRED COMPONENTS json)
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -21,11 +23,16 @@ add_library(pathtracer_core
     src/rendering/Renderer.cpp
     src/rendering/Sampler.cpp
     src/scene/Scene.cpp
+    src/scene/SceneLoader.cpp
 )
 
 target_include_directories(pathtracer_core
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+target_link_libraries(pathtracer_core PUBLIC Boost::json)
+target_compile_definitions(pathtracer_core PRIVATE
+    PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"
 )
 
 target_compile_options(pathtracer_core
@@ -35,9 +42,6 @@ target_compile_options(pathtracer_core
 
 add_executable(pathtracer src/main.cpp)
 target_link_libraries(pathtracer PRIVATE pathtracer_core)
-target_compile_definitions(pathtracer PRIVATE
-    PATHTRACER_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets"
-)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -62,6 +66,9 @@ if(BUILD_TESTING)
     add_executable(scene_tests tests/SceneTests.cpp)
     target_link_libraries(scene_tests PRIVATE pathtracer_core)
     add_test(NAME scene_tests COMMAND scene_tests)
+    add_executable(scene_loader_tests tests/SceneLoaderTests.cpp)
+    target_link_libraries(scene_loader_tests PRIVATE pathtracer_core)
+    add_test(NAME scene_loader_tests COMMAND scene_loader_tests)
     add_executable(camera_tests tests/CameraTests.cpp)
     target_link_libraries(camera_tests PRIVATE pathtracer_core)
     add_test(NAME camera_tests COMMAND camera_tests)

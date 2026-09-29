@@ -23,6 +23,7 @@ struct RenderConfig {
 
 struct ParsedArguments {
     RenderConfig config;
+    std::filesystem::path scene_path;
     bool show_help{false};
 };
 

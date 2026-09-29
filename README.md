@@ -5,6 +5,8 @@ learning project.
 
 ## Build
 
+The build requires CMake 3.20+, a C++20 compiler, and Boost.JSON (Boost 1.75+).
+
 ```sh
 cmake -S . -B build
 cmake --build build
@@ -25,25 +27,77 @@ Renderer options can be passed through the script:
   --max-bounces 10 --output image.ppm
 ```
 
-Run `./run.sh --help` to see all options. The renderer follows diffuse paths
-through the scene using cosine-weighted Lambertian scattering. Samples are
-accumulated in linear color, then gamma-corrected when the PPM is written.
+Scenes are loaded from JSON. The default scene is `scenes/default.json`; choose
+another file with `--scene`:
 
-Camera settings are currently configured in C++. Copy `arguments.config` in
-`main.cpp` before calling `render`, then set the viewpoint:
-
-```cpp
-auto config = arguments.config;
-config.camera_position = pathtracer::Point3{2.0, 1.0, 2.0};
-config.camera_target = pathtracer::Point3{0.0, 0.0, -1.0};
-config.camera_up = pathtracer::Vec3{0.0, 1.0, 0.0};
-config.vertical_fov_degrees = 60.0;
-pathtracer::Image image = pathtracer::render(scene, config);
+```sh
+./run.sh --scene scenes/default.json --width 800 --height 450 \
+  --samples-per-pixel 100 --output image.ppm
 ```
 
-The target determines the viewing direction; the up vector determines camera
-roll and need not be perpendicular to that direction. Position and target must
-be distinct, and up must be nonzero and not parallel to the viewing direction.
+Scene files define the camera, named materials, and geometry. Supported
+materials are `lambertian` (`albedo`), `metal` (`reflectance`), `dielectric`
+(`index_of_refraction`), and `emission` (`radiance`). Objects can be spheres, standalone triangles, inline
+indexed meshes, or OBJ meshes. Inline mesh faces use zero-based vertex indices.
+OBJ paths are relative to the JSON file, so a scene can be run from any current
+directory. Refer to `scenes/default.json` for a complete example. Material
+albedo and reflectance must have channels in `[0, 1]`, and dielectric IOR must be positive.
+
+An emission material makes any supported geometry a light source:
+
+```json
+"light": {"type": "emission", "radiance": [6.0, 4.0, 2.0]}
+```
+
+Add this entry to `materials` and assign `"material": "light"` to an object.
+Radiance is linear RGB with finite, non-negative channels; values above 1 are
+allowed. Emitters shine equally from both sides and do not scatter incoming
+rays. Camera rays and scattered paths that hit them receive their radiance,
+weighted by the path's accumulated throughput, including after the last allowed
+bounce. Lighting currently relies on paths hitting an emitter by chance, so
+small lights can be noisy. Explicit light sampling is not implemented yet.
+
+The default scene is self-contained. `scenes/bunny.json` reproduces the previous
+scene including the bunny; it requires your local `assets/bunny.obj`, which is
+not included in Git. An OBJ entry in the `objects` array looks like this:
+
+```json
+{"type": "obj", "path": "../assets/bunny.obj", "material": "violet"}
+```
+
+Here `violet` refers to a name in the scene's `materials` object. Inline mesh
+indices must be JSON integers, not fractional numbers or quoted strings.
+
+Every object type accepts an optional `"position": [x, y, z]` translation.
+It defaults to `[0, 0, 0]`, preserving existing scenes. The offset is added to
+the sphere's `center`, the triangle's `a`/`b`/`c`, or every inline/OBJ mesh vertex.
+It does not automatically center a model: OBJ coordinates remain relative to
+the origin used when exporting the file. Each component must be a finite number.
+
+For example, these entries in the `objects` array place geometry using offsets
+(with `violet` defined in `materials`):
+
+```json
+[
+  {"type": "sphere", "center": [0, 0, 0], "radius": 0.5, "position": [2, 0, -3], "material": "violet"},
+  {"type": "triangle", "a": [-1, 0, 0], "b": [1, 0, 0], "c": [0, 1, 0], "position": [-2, 0, -3], "material": "violet"},
+  {"type": "mesh", "vertices": [[-1, 0, 0], [1, 0, 0], [0, 1, 0]], "faces": [[0, 1, 2]], "position": [0, 0, -4], "material": "violet"},
+  {"type": "obj", "path": "../assets/bunny.obj", "position": [0, 1, -3], "material": "violet"}
+]
+```
+
+Translation is applied once when loading the scene, so intersection code needs
+no extra per-ray transformations.
+
+Render settings such as resolution, samples, bounce limit, seed, and output path
+remain command-line options. Camera position, target, up vector, and vertical
+field of view come from the scene file. Run `./run.sh --help` to see all
+options. The renderer follows diffuse paths through the scene using
+cosine-weighted Lambertian scattering. Samples are accumulated in linear color,
+then gamma-corrected when the PPM is written.
+
+Position and target must be distinct; up must be nonzero and not parallel to
+the viewing direction.
 
 To build without running:
 
@@ -119,9 +173,7 @@ are ignored because `TriangleMesh` stores positions and one material for the
 whole mesh. Concave and non-planar polygons are rejected so fan triangulation
 cannot silently change their shape. Malformed geometry raises
 `std::invalid_argument`; file open/read failures raise `std::runtime_error`.
-The default scene loads its violet foreground cube from `assets/cube.obj`; CMake
-embeds the source asset directory in the renderer so the example runs from any
-working directory.
+OBJ paths are resolved relative to the JSON scene file.
 
 ```cpp
 scene.add_triangle_mesh(pathtracer::TriangleMesh{
@@ -133,6 +185,10 @@ scene.add_triangle_mesh(pathtracer::TriangleMesh{
 
 ## Test
 
+Use Debug mode so the assertion-based correctness checks are active:
+
 ```sh
-ctest --test-dir build --output-on-failure
+cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/debug
+ctest --test-dir build/debug --output-on-failure
 ```

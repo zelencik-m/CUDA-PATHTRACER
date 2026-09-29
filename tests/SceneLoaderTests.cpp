@@ -1,0 +1,224 @@
+#include <cassert>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <variant>
+
+#include "materials/Dielectric.h"
+#include "materials/Emission.h"
+#include "materials/Lambertian.h"
+#include "materials/Metal.h"
+#include "rendering/RenderConfig.h"
+#include "scene/SceneLoader.h"
+
+namespace {
+
+class TempScene {
+public:
+    TempScene() : directory_(create_directory()), path_(directory_ / "scene.json") {}
+    ~TempScene() {
+        std::error_code error;
+        std::filesystem::remove_all(directory_, error);
+    }
+
+    const std::filesystem::path& path() const { return path_; }
+    void write(const std::string& contents) const {
+        std::ofstream output(path_);
+        output << contents;
+        if (!output) throw std::runtime_error("failed to write test scene");
+    }
+    void write_obj() const {
+        std::ofstream output(directory_ / "relative.obj");
+        output << "v -1 -1 -2\nv 1 -1 -2\nv 0 1 -2\nf 1 2 3\n";
+        if (!output) throw std::runtime_error("failed to write test OBJ");
+    }
+
+private:
+    static std::filesystem::path create_directory() {
+        static std::atomic<unsigned long long> sequence{0};
+        const auto timestamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        const auto base = std::filesystem::temp_directory_path();
+        for (int attempt = 0; attempt < 100; ++attempt) {
+            const auto directory = base / ("pathtracer_scene_" + std::to_string(timestamp) +
+                                            "_" + std::to_string(sequence++));
+            std::error_code error;
+            if (std::filesystem::create_directory(directory, error)) return directory;
+            if (error) throw std::runtime_error("failed to create test directory");
+        }
+        throw std::runtime_error("could not create unique test directory");
+    }
+
+    std::filesystem::path directory_;
+    std::filesystem::path path_;
+};
+
+template <typename Exception, typename Callable>
+void assert_throws(Callable&& callable) {
+    bool threw = false;
+    try { callable(); } catch (const Exception&) { threw = true; }
+    assert(threw);
+}
+
+const std::string valid_scene = R"json({
+  "camera":{"position":[0,0,0],"target":[0,0,-1],"up":[0,1,0],"vertical_fov_degrees":60},
+  "materials":{
+    "diffuse":{"type":"lambertian","albedo":[0.8,0.4,0.2]},
+    "metal":{"type":"metal","reflectance":[0.9,0.9,0.9]},
+    "glass":{"type":"dielectric","index_of_refraction":1.5},
+    "light":{"type":"emission","radiance":[6,0,2]}
+  },
+  "objects":[
+    {"type":"sphere","center":[0,0,-2],"radius":0.5,"material":"diffuse"},
+    {"type":"triangle","a":[-1,-1,-3],"b":[1,-1,-3],"c":[0,1,-3],"material":"metal"},
+    {"type":"mesh","vertices":[[-1,-1,-4],[1,-1,-4],[0,1,-4]],"faces":[[0,1,2]],"material":"glass"},
+    {"type":"obj","path":"relative.obj","material":"diffuse"}
+  ]
+})json";
+
+}  // namespace
+
+int main() {
+    using namespace pathtracer;
+    TempScene file;
+    file.write_obj();
+    file.write(valid_scene);
+
+    LoadedScene loaded = load_scene(file.path());
+    assert(loaded.scene.spheres().size() == 1);
+    assert(loaded.scene.triangles().size() == 1);
+    assert(loaded.scene.triangle_meshes().size() == 2);
+    assert(loaded.scene.triangle_meshes().back().faces().size() == 1);
+    assert(loaded.camera.camera_position == Point3(0, 0, 0));
+    assert(loaded.camera.camera_target == Point3(0, 0, -1));
+    assert(loaded.camera.vertical_fov_degrees == 60);
+    assert(std::holds_alternative<Lambertian>(loaded.scene.material(0)));
+    assert(std::holds_alternative<Metal>(loaded.scene.material(1)));
+    assert(std::holds_alternative<Dielectric>(loaded.scene.material(2)));
+    assert(std::get<Emission>(loaded.scene.material(3)).radiance == Color(6, 0, 2));
+    assert(std::get<Lambertian>(loaded.scene.material(
+        loaded.scene.spheres().front().material_id())).albedo == Color(0.8, 0.4, 0.2));
+
+    // Each object gets its own offset. Compare intersections against the
+    // original geometry with a correspondingly translated ray.
+    const std::string types[] = {"sphere", "triangle", "mesh", "obj"};
+    const Vec3 offsets[] = {{3, -2, 1}, {-4, 3, -2}, {2, 4, -3}, {-3, -4, 2}};
+    std::string positioned_scene = valid_scene;
+    for (std::size_t i = 0; i < 4; ++i) {
+        const std::string marker = "\"type\":\"" + types[i] + "\"";
+        const std::string position = ",\"position\":[" + std::to_string(offsets[i].x()) +
+            "," + std::to_string(offsets[i].y()) + "," + std::to_string(offsets[i].z()) + "]";
+        positioned_scene.insert(positioned_scene.find(marker) + marker.size(), position);
+    }
+    file.write(positioned_scene);
+    const LoadedScene positioned = load_scene(file.path());
+    const Hittable* originals[] = {&loaded.scene.spheres()[0], &loaded.scene.triangles()[0],
+        &loaded.scene.triangle_meshes()[0], &loaded.scene.triangle_meshes()[1]};
+    const Hittable* translated[] = {&positioned.scene.spheres()[0], &positioned.scene.triangles()[0],
+        &positioned.scene.triangle_meshes()[0], &positioned.scene.triangle_meshes()[1]};
+    for (std::size_t i = 0; i < 4; ++i) {
+        const auto before = originals[i]->intersect(Ray{{0, 0, 0}, {0, 0, -1}}, 0.001, 100);
+        const auto after = translated[i]->intersect(Ray{offsets[i], {0, 0, -1}}, 0.001, 100);
+        assert(before.hit && after.hit);
+        assert(std::abs(before.t - after.t) < 1e-12);
+        assert(after.point == before.point + offsets[i]);
+        assert(after.normal == before.normal);
+        assert(after.material_id == before.material_id);
+        assert(after.front_face == before.front_face);
+        assert(!translated[i]->intersect(Ray{{0, 0, 0}, {0, 0, -1}}, 0.001, 100).hit);
+    }
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto& before = loaded.scene.triangle_meshes()[i];
+        const auto& after = positioned.scene.triangle_meshes()[i];
+        assert(after.faces() == before.faces());
+        for (std::size_t v = 0; v < before.vertices().size(); ++v) {
+            assert(after.vertices()[v] == before.vertices()[v] + offsets[i + 2]);
+        }
+    }
+
+    // Explicit zero offsets must agree with omitted positions.
+    std::string zero_scene = valid_scene;
+    for (const auto& type : types) {
+        const std::string marker = "\"type\":\"" + type + "\"";
+        zero_scene.insert(zero_scene.find(marker) + marker.size(), ",\"position\":[0,0,0]");
+    }
+    file.write(zero_scene);
+    const LoadedScene zero = load_scene(file.path());
+    const Hittable* unchanged[] = {&zero.scene.spheres()[0], &zero.scene.triangles()[0],
+        &zero.scene.triangle_meshes()[0], &zero.scene.triangle_meshes()[1]};
+    for (std::size_t i = 0; i < 4; ++i) {
+        const Ray ray{{0, 0, 0}, {0, 0, -1}};
+        const auto before = originals[i]->intersect(ray, 0.001, 100);
+        const auto after = unchanged[i]->intersect(ray, 0.001, 100);
+        assert(after.hit && after.t == before.t && after.point == before.point);
+    }
+
+    // Keep the OBJ available so an unrelated missing-file error cannot make an
+    // invalid-field test pass accidentally. Check the diagnostic as well.
+    const auto rejects = [&](const std::string& from, const std::string& to,
+                             const std::string& message) {
+        std::string contents = valid_scene;
+        const auto position = contents.find(from);
+        assert(position != std::string::npos);
+        contents.replace(position, from.size(), to);
+        file.write(contents);
+        bool rejected = false;
+        try {
+            static_cast<void>(load_scene(file.path()));
+        } catch (const std::invalid_argument& error) {
+            rejected = true;
+            assert(std::string(error.what()).find(message) != std::string::npos);
+        }
+        assert(rejected);
+    };
+    rejects("\"target\":[0,0,-1]", "\"target\":[0,0,0]", "camera is invalid");
+    rejects("\"radius\":0.5", "\"radius\":0", "radius");
+    rejects("[0.8,0.4,0.2]", "[1.8,0.4,0.2]", "albedo");
+    rejects("\"index_of_refraction\":1.5", "\"index_of_refraction\":0", "positive");
+    for (const std::string value : {"[-1,0,2]", "[6,-1,2]", "[6,0,-1]",
+                                   "[6,2]", "[6,0,2,1]", "[6,0,\"2\"]", "null"}) {
+        rejects("[6,0,2]", value, "radiance");
+    }
+    rejects("\"radiance\":[6,0,2]", "\"other\":[6,0,2]", "radiance");
+    for (const std::string index : {"-1", "1.5", "18446744073709551616", "3"}) {
+        rejects("\"faces\":[[0,1,2]]", "\"faces\":[[0,1," + index + "]]", "objects[2]");
+    }
+    rejects("relative.obj", "missing.obj", "objects[3]");
+    for (std::size_t i = 0; i < 4; ++i) {
+        const std::string marker = "\"type\":\"" + types[i] + "\"";
+        for (const std::string value : {"null", "5", "[]", "[1,2]", "[1,2,3,4]", "[1,\"2\",3]"}) {
+            rejects(marker, marker + ",\"position\":" + value,
+                    "objects[" + std::to_string(i) + "].position");
+        }
+    }
+    assert_throws<std::runtime_error>([&] {
+        static_cast<void>(load_scene(file.path().parent_path() / "missing.json"));
+    });
+
+    TempScene invalid;
+    invalid.write("{ this is not valid JSON }");
+    assert_throws<std::runtime_error>([&] { static_cast<void>(load_scene(invalid.path())); });
+
+    std::string unknown_material = valid_scene;
+    const auto material_name = unknown_material.find("\"material\":\"diffuse\"");
+    unknown_material.replace(material_name, std::string("\"material\":\"diffuse\"").size(),
+                             "\"material\":\"missing\"");
+    invalid.write(unknown_material);
+    assert_throws<std::invalid_argument>([&] { static_cast<void>(load_scene(invalid.path())); });
+
+    std::string wrong_type = valid_scene;
+    const auto first_number = wrong_type.find("\"vertical_fov_degrees\":60");
+    wrong_type.replace(first_number, std::string("\"vertical_fov_degrees\":60").size(),
+                       "\"vertical_fov_degrees\":\"60\"");
+    invalid.write(wrong_type);
+    assert_throws<std::invalid_argument>([&] { static_cast<void>(load_scene(invalid.path())); });
+
+    char program[] = "pathtracer";
+    char option[] = "--scene";
+    char scene_path[] = "custom.json";
+    char* arguments[] = {program, option, scene_path};
+    assert(parse_arguments(3, arguments).scene_path == "custom.json");
+}

@@ -7,6 +7,7 @@
 #include <variant>
 
 #include "materials/Dielectric.h"
+#include "materials/Emission.h"
 #include "materials/Lambertian.h"
 #include "materials/Metal.h"
 #include "rendering/HitRecord.h"
@@ -51,7 +52,7 @@ Color PathIntegrator::trace(const Ray& camera_ray, Sampler& sampler) const {
     Color throughput{1.0, 1.0, 1.0};
 
     // The final iteration only checks whether the ray produced by the last
-    // allowed surface bounce reaches the environment.
+    // allowed surface bounce reaches the environment or an emitter.
     for (int bounce = 0; bounce <= max_bounces_; ++bounce) {
         const HitRecord hit = scene_.intersect(
             ray, minimum_hit_distance,
@@ -60,11 +61,14 @@ Color PathIntegrator::trace(const Ray& camera_ray, Sampler& sampler) const {
         if (!hit.hit) {
             return throughput * sky_color(ray);
         }
+        const Material& material = scene_.material(hit.material_id);
+        if (const auto* emission = std::get_if<Emission>(&material)) {
+            return throughput * emission->radiance;
+        }
         if (bounce == max_bounces_) {
             return Color{0.0, 0.0, 0.0};
         }
 
-        const Material& material = scene_.material(hit.material_id);
         if (const auto* lambertian = std::get_if<Lambertian>(&material)) {
             throughput = throughput * lambertian->albedo;
             ray = Ray{

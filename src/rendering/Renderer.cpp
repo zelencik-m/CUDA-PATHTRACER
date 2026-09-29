@@ -8,7 +8,8 @@
 
 namespace pathtracer {
 
-Image render(const Scene& scene, const RenderConfig& config) {
+Image render(const Scene& scene, const RenderConfig& config,
+             const RenderProgressCallback& progress_callback) {
     Image image(config.width, config.height);
     const Camera camera(config.width, config.height, config.vertical_fov_degrees,
                         config.camera_position, config.camera_target, config.camera_up);
@@ -18,6 +19,10 @@ Image render(const Scene& scene, const RenderConfig& config) {
 
     Sampler sampler{config.seed};
     const PathIntegrator integrator{scene, config.max_bounces};
+
+    if (progress_callback) {
+        progress_callback(0, config.height);
+    }
 
     for (int y = 0; y < config.height; ++y) {
         for (int x = 0; x < config.width; ++x) {
@@ -41,6 +46,10 @@ Image render(const Scene& scene, const RenderConfig& config) {
             image.set_pixel(
                 x, y,
                 accumulated / static_cast<double>(config.samples_per_pixel));
+        }
+
+        if (progress_callback) {
+            progress_callback(y + 1, config.height);
         }
     }
 

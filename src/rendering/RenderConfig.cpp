@@ -45,12 +45,23 @@ std::uint32_t parse_seed(std::string_view value) {
 
 ParsedArguments parse_arguments(int argc, char* argv[]) {
     ParsedArguments arguments;
+#ifdef PATHTRACER_DEFAULT_SCENE
+    arguments.scene_path = PATHTRACER_DEFAULT_SCENE;
+#else
+    arguments.scene_path = "scenes/default.json";
+#endif
 
     for (int index = 1; index < argc; ++index) {
         const std::string_view option = argv[index];
 
         if (option == "--help" || option == "-h") {
             arguments.show_help = true;
+        } else if (option == "--scene") {
+            const auto value = require_value(index, argc, argv, option);
+            if (value.empty()) {
+                throw std::invalid_argument("--scene expects a non-empty path");
+            }
+            arguments.scene_path = value;
         } else if (option == "--width" || option == "-w") {
             arguments.config.width = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
@@ -85,6 +96,7 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "Usage: " << executable_name << " [options]\n"
         << "\n"
         << "Options:\n"
+        << "      --scene <path>     JSON scene path\n"
         << "  -w, --width <pixels>   Image width (default: 400)\n"
         << "      --height <pixels>  Image height (default: 225)\n"
         << "  -o, --output <path>    Output PPM path (default: image.ppm)\n"
