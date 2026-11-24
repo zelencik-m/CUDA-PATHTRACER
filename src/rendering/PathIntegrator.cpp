@@ -48,12 +48,19 @@ PathIntegrator::PathIntegrator(const Scene& scene, int max_bounces)
 }
 
 Color PathIntegrator::trace(const Ray& camera_ray, Sampler& sampler) const {
+    RenderCounters unused_counters;
+    return trace(camera_ray, sampler, unused_counters);
+}
+
+Color PathIntegrator::trace(
+    const Ray& camera_ray, Sampler& sampler, RenderCounters& counters) const {
     Ray ray = camera_ray;
     Color throughput{1.0, 1.0, 1.0};
 
     // The final iteration only checks whether the ray produced by the last
     // allowed surface bounce reaches the environment or an emitter.
     for (int bounce = 0; bounce <= max_bounces_; ++bounce) {
+        ++counters.rays;
         const HitRecord hit = scene_.intersect(
             ray, minimum_hit_distance,
             std::numeric_limits<double>::infinity());

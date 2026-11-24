@@ -20,6 +20,7 @@ add_library(pathtracer_core
     src/rendering/Camera.cpp
     src/rendering/PathIntegrator.cpp
     src/rendering/RenderConfig.cpp
+    src/rendering/RenderStats.cpp
     src/rendering/Renderer.cpp
     src/rendering/Sampler.cpp
     src/scene/Scene.cpp
@@ -33,6 +34,9 @@ target_include_directories(pathtracer_core
 target_link_libraries(pathtracer_core PUBLIC Boost::json)
 target_compile_definitions(pathtracer_core PRIVATE
     PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"
+    # Recorded in --stats-json output so benchmark results describe their build.
+    PATHTRACER_BUILD_TYPE="$<CONFIG>"
+    PATHTRACER_COMPILER="${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}"
 )
 
 target_compile_options(pathtracer_core
@@ -40,7 +44,7 @@ target_compile_options(pathtracer_core
         $<$<CXX_COMPILER_ID:AppleClang,Clang,GNU>:-Wall;-Wextra;-Wpedantic>
 )
 
-add_executable(pathtracer src/main.cpp)
+add_executable(pathtracer src/main.cpp src/cli/Console.cpp src/cli/MemoryStats.cpp)
 target_link_libraries(pathtracer PRIVATE pathtracer_core)
 
 include(CTest)
