@@ -1,66 +1,179 @@
 #include <exception>
-#include <iomanip>
+#include <filesystem>
 #include <iostream>
+#include <string>
+#include <string_view>
 
+#include "cli/Console.h"
+#include "cli/MemoryStats.h"
+#include "rendering/RenderStats.h"
 #include "rendering/Renderer.h"
 #include "scene/SceneLoader.h"
 
 namespace {
 
-class RenderProgress {
-public:
-    void update(int completed_rows, int total_rows) {
-        static constexpr char spinner_frames[] = {'|', '/', '-', '\\'};
-        static constexpr int bar_width = 30;
-        const int percentage = total_rows == 0 ? 100 : completed_rows * 100 / total_rows;
-        const int filled = percentage * bar_width / 100;
+using pathtracer::cli::format_count;
+using pathtracer::cli::format_bytes;
+using pathtracer::cli::format_duration;
 
-        std::cerr << '\r' << '[' << spinner_frames[frame_++ % 4] << "] Rendering [";
-        for (int position = 0; position < bar_width; ++position) {
-            std::cerr << (position < filled ? '#' : '-');
-        }
-        std::cerr << "] " << std::setw(3) << percentage << "% ("
-                  << completed_rows << '/' << total_rows << " rows)" << std::flush;
-        if (completed_rows == total_rows) {
-            std::cerr << '\n';
-        }
+// Paths below the current directory are shown relative to it; others as given.
+std::string display_path(const std::filesystem::path& path) {
+    std::error_code error;
+    const auto relative = std::filesystem::relative(path, std::filesystem::current_path(), error);
+    if (error || relative.empty() || *relative.begin() == "..") {
+        return path.string();
     }
+    return relative.string();
+}
 
-private:
-    std::size_t frame_{0};
-};
+// One "  label   value" row with aligned labels.
+void print_row(const pathtracer::cli::Style& style, std::string_view label,
+               const std::string& value) {
+    std::string padded(label);
+    padded.resize(9, ' ');
+    std::cout << "  " << style.dim(padded) << value << '\n';
+}
+
+void print_header(const pathtracer::cli::Style& style,
+                  const pathtracer::ParsedArguments& arguments,
+                  const pathtracer::RenderConfig& config, std::size_t object_count,
+                  double load_seconds) {
+    const std::string build = pathtracer::build_type();
+    std::cout << '\n' << "  " << style.bold(style.accent("pathtracer")) << "  "
+              << style.dim(build.empty() ? "no build type" : build + " build") << '\n';
+    if (build != "Release" && build != "RelWithDebInfo") {
+        std::cout << "  " << style.warn("⚠ unoptimized build: timings are not representative")
+                  << '\n';
+    }
+    std::cout << '\n';
+
+    const std::string dot = style.dim(" · ");
+    print_row(style, "scene",
+              display_path(arguments.scene_path) + dot + std::to_string(object_count) + " objects"
+                  + dot + "loaded in " + format_duration(load_seconds));
+    print_row(style, "image",
+              std::to_string(config.width) + "×" + std::to_string(config.height) + dot
+                  + std::to_string(config.samples_per_pixel) + " spp" + dot + "max "
+                  + std::to_string(config.max_bounces) + " bounces" + dot + "seed "
+                  + std::to_string(config.seed));
+    std::cout << '\n' << std::flush;
+}
+
+void print_summary(const pathtracer::cli::Style& style, const pathtracer::RenderConfig& config,
+                   const pathtracer::PhaseTimings& timings,
+                   const pathtracer::RenderCounters& counters,
+                   const pathtracer::MemoryUsage& memory) {
+    const double rays = static_cast<double>(counters.rays);
+    const double mrays_per_s = timings.render_s > 0.0 ? rays / timings.render_s / 1e6 : 0.0;
+    const std::string dot = style.dim(" · ");
+
+    std::cout << "  " << style.good("✓") << ' ' << style.bold("Done") << " in "
+              << style.bold(format_duration(timings.total_s)) << '\n'
+              << '\n';
+    print_row(style, "render",
+              format_duration(timings.render_s) + dot + style.bold(format_count(rays) + " rays")
+                  + dot + style.accent(pathtracer::cli::format_count(mrays_per_s * 1e6)
+                                       + "rays/s"));
+    print_row(style, "load", format_duration(timings.scene_load_s));
+    print_row(style, "output", format_duration(timings.output_s));
+    print_row(style, "memory",
+              format_bytes(memory.peak_resident_bytes) + " peak" + dot
+                  + format_count(static_cast<double>(memory.load_allocations))
+                  + " allocations loading" + dot
+                  + format_count(static_cast<double>(memory.render_allocations))
+                  + " while rendering"
+                  + style.dim(" (" + format_bytes(memory.render_allocated_bytes) + ")"));
+    std::cout << '\n';
+    print_row(style, "saved", style.bold(display_path(config.output_path)));
+    std::cout << '\n';
+}
 
 }  // namespace
 
 int main(int argc, char* argv[]) {
-    try {
-        const pathtracer::ParsedArguments arguments = pathtracer::parse_arguments(argc, argv);
-        if (arguments.show_help) {
-            pathtracer::print_usage(std::cout, argv[0]);
-            return 0;
-        }
+    const pathtracer::cli::Style err_style{stderr};
 
+    pathtracer::ParsedArguments arguments;
+    try {
+        arguments = pathtracer::parse_arguments(argc, argv);
+    } catch (const std::exception& error) {
+        std::cerr << err_style.bad("error: ") << error.what() << '\n'
+                  << err_style.dim("Run with --help to see all options.") << '\n';
+        return 2;
+    }
+    if (arguments.show_help) {
+        pathtracer::print_usage(std::cout, argv[0]);
+        return 0;
+    }
+
+    try {
+        const pathtracer::cli::Style style{stdout};
+        const pathtracer::Stopwatch total_timer;
+        pathtracer::PhaseTimings timings;
+
+        pathtracer::MemoryUsage memory;
+        const auto before_load = pathtracer::cli::allocation_counts();
+        const pathtracer::Stopwatch load_timer;
         pathtracer::LoadedScene loaded = pathtracer::load_scene(arguments.scene_path);
+        timings.scene_load_s = load_timer.elapsed_seconds();
+        const auto after_load = pathtracer::cli::allocation_counts();
+        memory.load_allocations = after_load.count - before_load.count;
+        memory.load_allocated_bytes = after_load.bytes - before_load.bytes;
+
         auto config = arguments.config;
         config.camera_position = loaded.camera.camera_position;
         config.camera_target = loaded.camera.camera_target;
         config.camera_up = loaded.camera.camera_up;
         config.vertical_fov_degrees = loaded.camera.vertical_fov_degrees;
 
-        RenderProgress progress;
-        pathtracer::Image image = pathtracer::render(
-            loaded.scene, config,
-            [&progress](int completed_rows, int total_rows) {
-                progress.update(completed_rows, total_rows);
-            });
-        image.write_ppm(config.output_path);
+        if (!arguments.quiet) {
+            print_header(style, arguments, config, loaded.scene.hittables().size(),
+                         timings.scene_load_s);
+        }
 
-        std::cout << "Wrote " << config.width << 'x' << config.height << " image to "
-                  << config.output_path << " using scene " << arguments.scene_path << '\n';
+        pathtracer::cli::ProgressBar progress;
+        pathtracer::RenderProgressCallback progress_callback;
+        if (!arguments.quiet) {
+            progress_callback = [&progress](int completed_rows, int total_rows) {
+                progress.update(completed_rows, total_rows);
+            };
+        }
+
+        pathtracer::RenderCounters counters;
+        const auto before_render = pathtracer::cli::allocation_counts();
+        const pathtracer::Stopwatch render_timer;
+        pathtracer::Image image =
+            pathtracer::render(loaded.scene, config, progress_callback, &counters);
+        timings.render_s = render_timer.elapsed_seconds();
+        const auto after_render = pathtracer::cli::allocation_counts();
+        memory.render_allocations = after_render.count - before_render.count;
+        memory.render_allocated_bytes = after_render.bytes - before_render.bytes;
+
+        const pathtracer::Stopwatch output_timer;
+        image.write_ppm(config.output_path);
+        timings.output_s = output_timer.elapsed_seconds();
+        timings.total_s = total_timer.elapsed_seconds();
+        memory.peak_resident_bytes = pathtracer::cli::peak_resident_bytes();
+
+        if (!arguments.stats_json_path.empty()) {
+            pathtracer::write_stats_json(
+                arguments.stats_json_path,
+                pathtracer::RunStats{
+                    .scene_path = arguments.scene_path,
+                    .config = config,
+                    .object_count = loaded.scene.hittables().size(),
+                    .timings = timings,
+                    .counters = counters,
+                    .memory = memory,
+                });
+        }
+
+        if (!arguments.quiet) {
+            print_summary(style, config, timings, counters, memory);
+        }
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "Error: " << error.what() << "\n\n";
-        pathtracer::print_usage(std::cerr, argv[0]);
+        std::cerr << err_style.bad("error: ") << error.what() << '\n';
         return 1;
     }
 }

@@ -5,12 +5,22 @@ learning project.
 
 ## Build
 
-The build requires CMake 3.20+, a C++20 compiler, and Boost.JSON (Boost 1.75+).
+The build requires CMake 3.21+, a C++20 compiler, and Boost.JSON (Boost 1.75+).
+Builds are defined as presets in `CMakePresets.json`:
+
+| preset    | directory       | purpose                                                   |
+|-----------|-----------------|-----------------------------------------------------------|
+| `debug`   | `build/debug`   | tests, with assertions enabled                            |
+| `release` | `build/release` | normal runs and **all benchmark numbers** (`-O3`)         |
+| `profile` | `build/profile` | profilers: release optimization plus symbols and frame pointers |
 
 ```sh
-cmake -S . -B build
-cmake --build build
+cmake --preset release
+cmake --build --preset release
 ```
+
+Always benchmark the `release` (or `profile`) build. A plain `cmake -S . -B build`
+has no build type, so it compiles without any optimization flags.
 
 ## Run
 
@@ -99,12 +109,6 @@ then gamma-corrected when the PPM is written.
 Position and target must be distinct; up must be nonzero and not parallel to
 the viewing direction.
 
-To build without running:
-
-```sh
-cmake -S . -B build
-cmake --build build
-```
 
 ## Triangles
 
@@ -185,10 +189,39 @@ scene.add_hittable(pathtracer::TriangleMesh{
 
 ## Test
 
-Use Debug mode so the assertion-based correctness checks are active:
+Use the Debug preset so the assertion-based correctness checks are active:
 
 ```sh
-cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/debug
-ctest --test-dir build/debug --output-on-failure
+./bench test
 ```
+
+This runs `cmake --preset debug`, `cmake --build --preset debug` and `ctest --preset debug`.
+
+## Benchmarking and profiling
+
+The renderer can report its own timings and work counters:
+
+```sh
+./build/release/pathtracer --quiet --stats-json stats.json
+```
+
+`stats.json` holds the time spent in scene loading, rendering and image output,
+the number of rays traced, and the resulting Mrays/s.
+
+`./bench` runs the fixed workloads in `benchmarks/suite.json` several times. It
+records the statistics and the machine/build environment, and checks each
+image against a reference:
+
+```sh
+./bench test               # unit tests (Debug build)
+./bench reference          # once: reference images for correctness checks
+./bench run baseline       # benchmark and save the result as "baseline"
+./bench run my-change      # after committing a change
+./bench compare baseline   # baseline vs newest: speedup + correctness table
+./bench profile            # where the time goes (Instruments/sample/perf)
+./bench list               # saved results and their labels
+```
+
+See [docs/benchmarking.md](docs/benchmarking.md) for the methodology and
+[docs/profiling.md](docs/profiling.md) for reading profiles. Each optimization
+is written up in [docs/experiments/](docs/experiments/).

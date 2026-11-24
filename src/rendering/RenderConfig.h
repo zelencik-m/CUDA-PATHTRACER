@@ -24,6 +24,10 @@ struct RenderConfig {
 struct ParsedArguments {
     RenderConfig config;
     std::filesystem::path scene_path;
+    // Empty means no stats file is written.
+    std::filesystem::path stats_json_path;
+    // Disables the progress bar so terminal output is not part of timed work.
+    bool quiet{false};
     bool show_help{false};
 };
 

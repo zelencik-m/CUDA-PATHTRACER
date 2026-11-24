@@ -2,9 +2,11 @@
 
 set -euo pipefail
 
+# Builds the optimized (Release) renderer and runs it. Use the presets in
+# CMakePresets.json for other builds: debug (tests) and profile (profilers).
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-build_dir="${project_dir}/build"
+cd "${project_dir}"
 
-cmake -S "${project_dir}" -B "${build_dir}"
-cmake --build "${build_dir}" --parallel
-"${build_dir}/pathtracer" "$@"
+cmake --preset release > /dev/null
+cmake --build --preset release --parallel
+"${project_dir}/build/release/pathtracer" "$@"

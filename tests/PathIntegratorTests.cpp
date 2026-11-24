@@ -142,6 +142,41 @@ void test_scattered_emission_at_bounce_limit() {
     }
 }
 
+void test_counts_traced_rays() {
+    {
+        const Scene scene;
+        const PathIntegrator integrator{scene, 4};
+        Sampler sampler{42};
+        RenderCounters counters;
+        static_cast<void>(integrator.trace(Ray{Point3{}, Vec3{0, 1, 0}}, sampler, counters));
+        check(counters.rays == 1, "a ray that misses everything is one traced ray");
+    }
+    {
+        // A mirror facing the camera: camera ray, then the reflected ray escapes.
+        Scene scene;
+        const auto metal = scene.add_material(Metal{Color{1, 1, 1}});
+        scene.add_hittable(Sphere{Point3{0, 0, -1}, 0.5, metal});
+        const PathIntegrator integrator{scene, 4};
+        Sampler sampler{42};
+        RenderCounters counters;
+        static_cast<void>(integrator.trace(Ray{Point3{}, Vec3{0, 0, -1}}, sampler, counters));
+        check(counters.rays == 2, "one mirror bounce should trace two rays");
+        static_cast<void>(integrator.trace(Ray{Point3{}, Vec3{0, 0, -1}}, sampler, counters));
+        check(counters.rays == 4, "counters should accumulate across samples");
+    }
+    {
+        // Total internal reflection never escapes: every allowed ray is traced.
+        Scene scene;
+        const auto glass = scene.add_material(Dielectric{1.5});
+        scene.add_hittable(Sphere{Point3{}, 1.0, glass});
+        const PathIntegrator integrator{scene, 4};
+        Sampler sampler{42};
+        RenderCounters counters;
+        static_cast<void>(integrator.trace(Ray{Point3{0, 0, 0.9}, Vec3{1, 0, 0}}, sampler, counters));
+        check(counters.rays == 5, "max_bounces + 1 rays are traced when the path never ends");
+    }
+}
+
 void test_rejects_invalid_bounce_limit() {
     const Scene scene;
     try {
@@ -165,6 +200,7 @@ int main() {
         test_glass_total_internal_reflection();
         test_emission_direct_and_back_face();
         test_scattered_emission_at_bounce_limit();
+        test_counts_traced_rays();
         test_rejects_invalid_bounce_limit();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

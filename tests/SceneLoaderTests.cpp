@@ -228,4 +228,14 @@ int main() {
     char scene_path[] = "custom.json";
     char* arguments[] = {program, option, scene_path};
     assert(parse_arguments(3, arguments).scene_path == "custom.json");
+    assert(!parse_arguments(3, arguments).quiet);
+    assert(parse_arguments(3, arguments).stats_json_path.empty());
+
+    char quiet[] = "--quiet";
+    char stats_option[] = "--stats-json";
+    char stats_path[] = "stats.json";
+    char* benchmark_arguments[] = {program, quiet, stats_option, stats_path};
+    const ParsedArguments benchmark = parse_arguments(4, benchmark_arguments);
+    assert(benchmark.quiet);
+    assert(benchmark.stats_json_path == "stats.json");
 }

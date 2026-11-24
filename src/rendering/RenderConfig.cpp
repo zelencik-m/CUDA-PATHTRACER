@@ -80,6 +80,14 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
         } else if (option == "--max-bounces") {
             arguments.config.max_bounces = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
+        } else if (option == "--stats-json") {
+            const auto value = require_value(index, argc, argv, option);
+            if (value.empty()) {
+                throw std::invalid_argument("--stats-json expects a non-empty path");
+            }
+            arguments.stats_json_path = value;
+        } else if (option == "--quiet" || option == "-q") {
+            arguments.quiet = true;
         } else if (option == "--seed") {
             arguments.config.seed = parse_seed(
                 require_value(index, argc, argv, option));
@@ -93,17 +101,30 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
 
 void print_usage(std::ostream& output, const char* executable_name) {
     output
+        << "Offline path tracer: renders a JSON scene to a PPM image.\n"
+        << "\n"
         << "Usage: " << executable_name << " [options]\n"
         << "\n"
-        << "Options:\n"
-        << "      --scene <path>     JSON scene path\n"
-        << "  -w, --width <pixels>   Image width (default: 400)\n"
-        << "      --height <pixels>  Image height (default: 225)\n"
-        << "  -o, --output <path>    Output PPM path (default: image.ppm)\n"
-        << "      --samples-per-pixel <count>  Samples per pixel (default: 10)\n"
-        << "      --max-bounces <count>  Maximum surface bounces (default: 10)\n"
-        << "      --seed <value>     Random seed (default: 42)\n"
-        << "  -h, --help             Show this help message\n";
+        << "Scene and output:\n"
+        << "      --scene <path>              JSON scene file (default: scenes/default.json)\n"
+        << "  -o, --output <path>             Output PPM image (default: image.ppm)\n"
+        << "\n"
+        << "Rendering:\n"
+        << "  -w, --width <pixels>            Image width (default: 400)\n"
+        << "      --height <pixels>           Image height (default: 225)\n"
+        << "      --samples-per-pixel <n>     Samples per pixel (default: 10)\n"
+        << "      --max-bounces <n>           Maximum surface bounces (default: 10)\n"
+        << "      --seed <n>                  Random seed, 0-4294967295 (default: 42)\n"
+        << "\n"
+        << "Benchmarking:\n"
+        << "      --stats-json <path>         Write timings and counters as JSON\n"
+        << "  -q, --quiet                     No progress bar or summary\n"
+        << "\n"
+        << "  -h, --help                      Show this help\n"
+        << "\n"
+        << "Example:\n"
+        << "  " << executable_name
+        << " --scene scenes/light.json --samples-per-pixel 64 -o light.ppm\n";
 }
 
 
