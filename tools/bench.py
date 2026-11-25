@@ -14,7 +14,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench reference            render reference images (once, from good code)
 
 Advanced flags: run --cases A B --repeats N --warmup N --binary PATH --no-build;
-compare --metric render_s|total_s|process_s; profile --spp N --top N --report FILE --tool ...
+compare --metric render_s|total_s|process_s|bvh_build_s; profile --spp N --top N --report FILE --tool ...
 """
 
 import argparse
@@ -43,7 +43,7 @@ PROFILE_DIR = REPO / "benchmarks" / "profiles"
 NOISY_CV = 0.03  # render-time coefficient of variation above which we warn
 MIN_EFFECT = 0.03  # median change below which compare never claims faster/slower
 CHECK_RATIO = 1.10  # rmse may grow by at most 10% before compare flags it
-SUMMARY_KEYS = ["scene_load_s", "render_s", "output_s", "total_s", "process_s", "mrays_per_s"]
+SUMMARY_KEYS = ["scene_load_s", "bvh_build_s", "render_s", "output_s", "total_s", "process_s", "mrays_per_s"]
 
 
 # ----------------------------------------------------------------------------
@@ -419,7 +419,9 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         progress(f"run {i + 1}/{repeats}")
         stats, process_s = render_once(binary, case, image_path)
         t = stats["timings_s"]
-        runs.append({"scene_load_s": t["scene_load"], "render_s": t["render"],
+        runs.append({"scene_load_s": t["scene_load"],
+                     # Absent in stats schema 1 (before the BVH): no build phase.
+                     "bvh_build_s": t.get("bvh_build", 0.0), "render_s": t["render"],
                      "output_s": t["output"], "total_s": t["total"],
                      "process_s": process_s,
                      "mrays_per_s": stats["derived"]["mrays_per_s"],
@@ -696,6 +698,11 @@ def cmd_compare(args):
         if ca["workload_hash"] != cb["workload_hash"]:
             md_rows.append(f"| {name} | | | workload differs — not comparable | | | | | | |")
             rows.append([name, "", "", "", "", "", "", yellow("workload differs"), "", ""])
+            continue
+        if args.metric not in ca["summary"] or args.metric not in cb["summary"]:
+            # e.g. bvh_build_s in results recorded before the BVH existed.
+            md_rows.append(f"| {name} | | | {args.metric} n/a in one result | | | | | | |")
+            rows.append([name, "", "", "", "", "", "", yellow(f"{args.metric} n/a"), "", ""])
             continue
         sa, sb = ca["summary"][args.metric], cb["summary"][args.metric]
         speed = sa["median"] / sb["median"] if sb["median"] else float("inf")
@@ -1050,7 +1057,7 @@ def main():
     c.add_argument("b", nargs="?", help="after: label or file (default: newest)")
     c.add_argument("--markdown", action="store_true",
                    help="print GitHub-Markdown (plain text) for pasting into notes")
-    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s"],
+    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s", "bvh_build_s"],
                    help="render_s: rendering only (default); total_s: load+render+output; "
                         "process_s: whole program incl. start-up")
     c.set_defaults(func=cmd_compare)

@@ -8,6 +8,12 @@
 
 namespace pathtracer {
 
+// How Scene::intersect finds the closest hit. An enum rather than a bool so it
+// is named in stats output and has room for other builders (e.g. SAH).
+enum class Accel { none, bvh };
+
+[[nodiscard]] const char* to_string(Accel accel) noexcept;
+
 struct RenderConfig {
     int width{400};
     int height{225};
@@ -19,6 +25,8 @@ struct RenderConfig {
     int samples_per_pixel{10};
     int max_bounces{10};
     std::uint32_t seed{42};
+    Accel accel{Accel::bvh};
+    std::uint32_t bvh_max_leaf_size{4};
 };
 
 struct ParsedArguments {

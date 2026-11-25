@@ -351,7 +351,7 @@ void test_traversal_matches_brute_force() {
         for (int i = 0; i < rays; ++i) {
             const Ray ray = random_ray(rng, scene);
             const double t_max = random_t_max(rng);
-            const HitRecord expected = scene.intersect(ray, t_min, t_max);
+            const HitRecord expected = scene.intersect_brute_force(ray, t_min, t_max);
             const HitRecord actual =
                 bvh.intersect(scene.hittables(), ray, t_min, t_max, counters);
             assert(same_hit(actual, expected));

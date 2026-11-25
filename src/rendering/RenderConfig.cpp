@@ -30,6 +30,16 @@ std::string_view require_value(int& index, int argc, char* argv[], std::string_v
 
 }  // namespace
 
+const char* to_string(Accel accel) noexcept {
+    switch (accel) {
+    case Accel::none:
+        return "none";
+    case Accel::bvh:
+        return "bvh";
+    }
+    return "unknown";
+}
+
 std::uint32_t parse_seed(std::string_view value) {
     std::uint32_t result{};
     const auto [end, error] =
@@ -91,6 +101,19 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
         } else if (option == "--seed") {
             arguments.config.seed = parse_seed(
                 require_value(index, argc, argv, option));
+        } else if (option == "--accel") {
+            const auto value = require_value(index, argc, argv, option);
+            if (value == "none") {
+                arguments.config.accel = Accel::none;
+            } else if (value == "bvh") {
+                arguments.config.accel = Accel::bvh;
+            } else {
+                throw std::invalid_argument(
+                    "--accel expects 'none' or 'bvh', got '" + std::string(value) + "'");
+            }
+        } else if (option == "--bvh-leaf-size") {
+            arguments.config.bvh_max_leaf_size = static_cast<std::uint32_t>(
+                parse_positive_integer(require_value(index, argc, argv, option), option));
         } else {
             throw std::invalid_argument("unknown option '" + std::string(option) + "'");
         }
@@ -115,6 +138,8 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "      --samples-per-pixel <n>     Samples per pixel (default: 10)\n"
         << "      --max-bounces <n>           Maximum surface bounces (default: 10)\n"
         << "      --seed <n>                  Random seed, 0-4294967295 (default: 42)\n"
+        << "      --accel <none|bvh>          Brute force or BVH intersection (default: bvh)\n"
+        << "      --bvh-leaf-size <n>         Max primitives per BVH leaf (default: 4)\n"
         << "\n"
         << "Benchmarking:\n"
         << "      --stats-json <path>         Write timings and counters as JSON\n"

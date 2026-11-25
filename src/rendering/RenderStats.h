@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 
 #include "rendering/RenderConfig.h"
 
@@ -37,6 +38,7 @@ private:
 // in exchange for faster rendering.
 struct PhaseTimings {
     double scene_load_s{0.0};
+    double bvh_build_s{0.0};
     double render_s{0.0};
     double output_s{0.0};
     double total_s{0.0};
@@ -52,10 +54,23 @@ struct MemoryUsage {
     std::uint64_t render_allocated_bytes{0};
 };
 
+// Size of the built BVH. Plain numbers, so this header does not depend on Bvh.h.
+struct BvhInfo {
+    std::size_t nodes{0};
+    std::size_t leaves{0};
+    int max_depth{0};
+    std::uint32_t max_leaf_size{0};
+    // Node array plus primitive reference array.
+    std::size_t memory_bytes{0};
+};
+
 struct RunStats {
     std::filesystem::path scene_path;
     RenderConfig config;
     std::size_t object_count{0};
+    std::size_t primitive_count{0};
+    // Empty when rendering without a BVH (--accel none).
+    std::optional<BvhInfo> bvh;
     PhaseTimings timings;
     RenderCounters counters;
     MemoryUsage memory;

@@ -1,6 +1,7 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -9,6 +10,7 @@
 #include "rendering/RenderStats.h"
 #include "rendering/Renderer.h"
 #include "scene/SceneLoader.h"
+#include "scene/Scene.h"
 
 namespace {
 
@@ -26,6 +28,21 @@ std::string display_path(const std::filesystem::path& path) {
     return relative.string();
 }
 
+// Size of the scene's BVH for printing and stats, or empty without one.
+std::optional<pathtracer::BvhInfo> bvh_info(const pathtracer::Scene& scene) {
+    if (!scene.has_bvh()) {
+        return std::nullopt;
+    }
+    const pathtracer::Bvh& bvh = scene.bvh();
+    return pathtracer::BvhInfo{
+        .nodes = bvh.nodes().size(),
+        .leaves = bvh.leaf_count(),
+        .max_depth = bvh.max_depth(),
+        .max_leaf_size = bvh.max_leaf_size(),
+        .memory_bytes = bvh.nodes().size_bytes() + bvh.primitives().size_bytes(),
+    };
+}
+
 // One "  label   value" row with aligned labels.
 void print_row(const pathtracer::cli::Style& style, std::string_view label,
                const std::string& value) {
@@ -37,7 +54,8 @@ void print_row(const pathtracer::cli::Style& style, std::string_view label,
 void print_header(const pathtracer::cli::Style& style,
                   const pathtracer::ParsedArguments& arguments,
                   const pathtracer::RenderConfig& config, std::size_t object_count,
-                  double load_seconds) {
+                  std::size_t primitive_count, const pathtracer::PhaseTimings& timings,
+                  const std::optional<pathtracer::BvhInfo>& bvh) {
     const std::string build = pathtracer::build_type();
     std::cout << '\n' << "  " << style.bold(style.accent("pathtracer")) << "  "
               << style.dim(build.empty() ? "no build type" : build + " build") << '\n';
@@ -50,7 +68,19 @@ void print_header(const pathtracer::cli::Style& style,
     const std::string dot = style.dim(" · ");
     print_row(style, "scene",
               display_path(arguments.scene_path) + dot + std::to_string(object_count) + " objects"
-                  + dot + "loaded in " + format_duration(load_seconds));
+                  + dot + format_count(static_cast<double>(primitive_count)) + " primitives"
+                  + dot + "loaded in " + format_duration(timings.scene_load_s));
+    if (bvh) {
+        print_row(style, "bvh",
+                  format_count(static_cast<double>(bvh->nodes)) + " nodes" + dot
+                      + format_count(static_cast<double>(bvh->leaves)) + " leaves" + dot
+                      + "depth " + std::to_string(bvh->max_depth) + dot + "≤"
+                      + std::to_string(bvh->max_leaf_size) + " per leaf" + dot
+                      + format_bytes(bvh->memory_bytes) + dot + "built in "
+                      + format_duration(timings.bvh_build_s));
+    } else {
+        print_row(style, "bvh", style.dim("off (brute force)"));
+    }
     print_row(style, "image",
               std::to_string(config.width) + "×" + std::to_string(config.height) + dot
                   + std::to_string(config.samples_per_pixel) + " spp" + dot + "max "
@@ -75,6 +105,9 @@ void print_summary(const pathtracer::cli::Style& style, const pathtracer::Render
                   + dot + style.accent(pathtracer::cli::format_count(mrays_per_s * 1e6)
                                        + "rays/s"));
     print_row(style, "load", format_duration(timings.scene_load_s));
+    if (config.accel == pathtracer::Accel::bvh) {
+        print_row(style, "bvh", format_duration(timings.bvh_build_s));
+    }
     print_row(style, "output", format_duration(timings.output_s));
     print_row(style, "memory",
               format_bytes(memory.peak_resident_bytes) + " peak" + dot
@@ -126,9 +159,19 @@ int main(int argc, char* argv[]) {
         config.camera_up = loaded.camera.camera_up;
         config.vertical_fov_degrees = loaded.camera.vertical_fov_degrees;
 
+        // Its own phase: not part of loading, and before the render
+        // allocation snapshot, since building allocates and rendering must not.
+        if (config.accel == pathtracer::Accel::bvh) {
+            const pathtracer::Stopwatch bvh_timer;
+            loaded.scene.build_bvh(config.bvh_max_leaf_size);
+            timings.bvh_build_s = bvh_timer.elapsed_seconds();
+        }
+        const std::optional<pathtracer::BvhInfo> bvh = bvh_info(loaded.scene);
+        const std::size_t primitive_count = loaded.scene.primitive_count();
+
         if (!arguments.quiet) {
             print_header(style, arguments, config, loaded.scene.hittables().size(),
-                         timings.scene_load_s);
+                         primitive_count, timings, bvh);
         }
 
         pathtracer::cli::ProgressBar progress;
@@ -162,6 +205,8 @@ int main(int argc, char* argv[]) {
                     .scene_path = arguments.scene_path,
                     .config = config,
                     .object_count = loaded.scene.hittables().size(),
+                    .primitive_count = primitive_count,
+                    .bvh = bvh,
                     .timings = timings,
                     .counters = counters,
                     .memory = memory,
