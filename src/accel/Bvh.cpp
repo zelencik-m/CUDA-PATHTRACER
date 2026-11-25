@@ -1,0 +1,148 @@
+#include "accel/Bvh.h"
+
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
+
+namespace pathtracer {
+
+// Build-time data for one primitive. Bounds and centroid are computed once
+// (one virtual call per primitive) and moved together with the reference
+// while sorting. Only the reference survives the build.
+struct Bvh::BuildPrimitive {
+    Aabb bounds;
+    Point3 centroid;
+    PrimitiveRef ref;
+};
+
+namespace {
+
+constexpr std::size_t max_index = std::numeric_limits<std::uint32_t>::max();
+
+}  // namespace
+
+void Bvh::build(std::span<const std::unique_ptr<Hittable>> objects,
+                std::uint32_t max_leaf_size) {
+    if (max_leaf_size == 0) {
+        throw std::invalid_argument("BVH max_leaf_size must be positive");
+    }
+
+    nodes_.clear();
+    primitives_.clear();
+    leaf_count_ = 0;
+    max_depth_ = 0;
+    max_leaf_size_ = max_leaf_size;
+
+    if (objects.size() > max_index) {
+        throw std::length_error("too many objects for a BVH");
+    }
+
+    // Flatten every object into its primitives: a mesh contributes one entry
+    // per face, so the tree also subdivides the inside of meshes.
+    std::vector<BuildPrimitive> build_primitives;
+    for (std::size_t object = 0; object < objects.size(); ++object) {
+        const Hittable& hittable = *objects[object];
+        const std::size_t count = hittable.primitive_count();
+        if (count > max_index || build_primitives.size() + count > max_index) {
+            throw std::length_error("too many primitives for a BVH");
+        }
+        for (std::size_t index = 0; index < count; ++index) {
+            const Aabb bounds = hittable.primitive_bounds(index);
+            build_primitives.push_back(BuildPrimitive{
+                .bounds = bounds,
+                .centroid = bounds.centroid(),
+                .ref = {static_cast<std::uint32_t>(object),
+                        static_cast<std::uint32_t>(index)},
+            });
+        }
+    }
+
+    if (build_primitives.empty()) {
+        return;
+    }
+
+    // A full binary tree with N leaves has 2N - 1 nodes, and there are at most
+    // N leaves. Reserving keeps node indices and storage stable during build.
+    nodes_.reserve(2 * build_primitives.size() - 1);
+    nodes_.push_back(BvhNode{
+        .bounds = {},
+        .first_or_left = 0,
+        .count = static_cast<std::uint32_t>(build_primitives.size()),
+    });
+    subdivide(0, build_primitives, 1);
+
+    if (max_depth_ > bvh_max_depth) {
+        throw std::runtime_error("BVH is deeper than the traversal stack");
+    }
+
+    primitives_.reserve(build_primitives.size());
+    for (const BuildPrimitive& primitive : build_primitives) {
+        primitives_.push_back(primitive.ref);
+    }
+}
+
+void Bvh::subdivide(std::uint32_t node_index,
+                    std::vector<BuildPrimitive>& primitives, int depth) {
+    // Copy the fields out: a BvhNode& must not be held across push_back.
+    const std::uint32_t first = nodes_[node_index].first_or_left;
+    const std::uint32_t count = nodes_[node_index].count;
+
+    Aabb bounds;
+    Aabb centroid_bounds;
+    for (std::uint32_t i = first; i < first + count; ++i) {
+        bounds.expand(primitives[i].bounds);
+        centroid_bounds.expand(primitives[i].centroid);
+    }
+    nodes_[node_index].bounds = bounds;
+    max_depth_ = std::max(max_depth_, depth);
+
+    // Split along the axis where the centroids are spread out the most. If
+    // even that extent is zero, all centroids coincide and nothing can
+    // separate them, so the node stays a leaf whatever its size.
+    const std::size_t axis = centroid_bounds.longest_axis();
+    if (count <= max_leaf_size_ || centroid_bounds.extent(axis) == 0.0) {
+        ++leaf_count_;
+        return;
+    }
+
+    // Median split by count: both halves are always non-empty, so the tree is
+    // balanced. nth_element only partitions around the median, O(n).
+    const std::uint32_t half = count / 2;
+    const auto begin = primitives.begin() + first;
+    std::nth_element(begin, begin + half, begin + count,
+                     [axis](const BuildPrimitive& lhs, const BuildPrimitive& rhs) {
+                         return lhs.centroid[axis] < rhs.centroid[axis];
+                     });
+
+    const auto left = static_cast<std::uint32_t>(nodes_.size());
+    nodes_.push_back(BvhNode{.bounds = {}, .first_or_left = first, .count = half});
+    nodes_.push_back(BvhNode{
+        .bounds = {}, .first_or_left = first + half, .count = count - half});
+    nodes_[node_index].first_or_left = left;
+    nodes_[node_index].count = 0;
+
+    subdivide(left, primitives, depth + 1);
+    subdivide(left + 1, primitives, depth + 1);
+}
+
+std::span<const BvhNode> Bvh::nodes() const noexcept {
+    return nodes_;
+}
+
+std::span<const PrimitiveRef> Bvh::primitives() const noexcept {
+    return primitives_;
+}
+
+std::size_t Bvh::leaf_count() const noexcept {
+    return leaf_count_;
+}
+
+int Bvh::max_depth() const noexcept {
+    return max_depth_;
+}
+
+std::uint32_t Bvh::max_leaf_size() const noexcept {
+    return max_leaf_size_;
+}
+
+}  // namespace pathtracer
