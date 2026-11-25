@@ -30,4 +30,12 @@ MaterialId Triangle::material_id() const noexcept {
     return material_id_;
 }
 
+Aabb Triangle::primitive_bounds(std::size_t /*index*/) const noexcept {
+    Aabb bounds;
+    bounds.expand(a_);
+    bounds.expand(b_);
+    bounds.expand(c_);
+    return bounds;
+}
+
 }  // namespace pathtracer

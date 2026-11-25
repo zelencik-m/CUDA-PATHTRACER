@@ -5,6 +5,17 @@
 
 #include "geometry/Triangle.h"
 
+namespace {
+
+bool same_hit(const pathtracer::HitRecord& lhs, const pathtracer::HitRecord& rhs) {
+    if (lhs.hit != rhs.hit) return false;
+    if (!lhs.hit) return true;
+    return lhs.t == rhs.t && lhs.point == rhs.point && lhs.normal == rhs.normal
+        && lhs.front_face == rhs.front_face && lhs.material_id == rhs.material_id;
+}
+
+}  // namespace
+
 int main() {
     using namespace pathtracer;
     constexpr MaterialId material = 7;
@@ -94,5 +105,22 @@ int main() {
             threw = true;
         }
         assert(threw);
+    }
+
+    // Primitive interface: one primitive, bounds = min/max of the vertices.
+    const Hittable& as_hittable = triangle;
+    assert(as_hittable.primitive_count() == 1);
+    const Aabb bounds = as_hittable.primitive_bounds(0);
+    assert((bounds.min == std::array<double, 3>{0.0, 0.0, -2.0}));
+    assert((bounds.max == std::array<double, 3>{2.0, 2.0, -2.0}));
+    // Axis-aligned triangle: flat but not empty box.
+    assert(!bounds.empty() && bounds.extent(2) == 0.0);
+
+    for (const Ray& probe : {
+             Ray{Point3{0.5, 0.5, 0.0}, Vec3{0.0, 0.0, -1.0}},    // front hit
+             Ray{Point3{0.5, 0.5, -4.0}, Vec3{0.0, 0.0, 1.0}},    // back hit
+             Ray{Point3{3.0, 3.0, 0.0}, Vec3{0.0, 0.0, -1.0}}}) { // miss
+        assert(same_hit(as_hittable.intersect_primitive(0, probe, 0.0, infinity),
+                        triangle.intersect(probe, 0.0, infinity)));
     }
 }

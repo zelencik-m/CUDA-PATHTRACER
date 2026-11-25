@@ -10,6 +10,17 @@
 #include "geometry/TriangleMesh.h"
 #include "scene/Scene.h"
 
+namespace {
+
+bool same_hit(const pathtracer::HitRecord& lhs, const pathtracer::HitRecord& rhs) {
+    if (lhs.hit != rhs.hit) return false;
+    if (!lhs.hit) return true;
+    return lhs.t == rhs.t && lhs.point == rhs.point && lhs.normal == rhs.normal
+        && lhs.front_face == rhs.front_face && lhs.material_id == rhs.material_id;
+}
+
+}  // namespace
+
 int main() {
     using namespace pathtracer;
     constexpr MaterialId material = 3;
@@ -184,4 +195,54 @@ int main() {
     // the mesh as the closest geometry in this same mixed scene.
     const auto mixed_mesh_hit = scene.intersect(ray, 1.5, infinity);
     assert(mixed_mesh_hit.hit && mixed_mesh_hit.t == 2.0);
+
+    // Primitive interface: one primitive per face, called through the base
+    // class so a mismatched signature (no override) would be caught.
+    const Hittable& mesh_hittable = mesh;
+    assert(mesh_hittable.primitive_count() == mesh.faces().size());
+    for (std::size_t i = 0; i < mesh.faces().size(); ++i) {
+        const Aabb bounds = mesh_hittable.primitive_bounds(i);
+        for (const std::size_t vertex : mesh.faces()[i]) {
+            Aabb point_box;
+            point_box.expand(mesh.vertices()[vertex]);
+            assert(bounds.contains(point_box));
+        }
+    }
+    const Aabb far_bounds = mesh_hittable.primitive_bounds(0);
+    assert((far_bounds.min == std::array<double, 3>{-1.0, -1.0, -4.0}));
+    assert((far_bounds.max == std::array<double, 3>{1.0, 1.0, -4.0}));
+
+    // Each face on its own: face 0 at z = -4, face 1 at z = -2, and each
+    // matches a standalone triangle with the same vertices.
+    const HitRecord far_face = mesh_hittable.intersect_primitive(0, ray, 0.0, infinity);
+    const HitRecord near_face = mesh_hittable.intersect_primitive(1, ray, 0.0, infinity);
+    assert(far_face.hit && far_face.t == 4.0);
+    assert(near_face.hit && near_face.t == 2.0);
+    assert(same_hit(far_face, standalone.intersect(ray, 0.0, infinity)));
+    assert(same_hit(near_face, Triangle{near_a, near_b, near_c, material}
+                                   .intersect(ray, 0.0, infinity)));
+    // t_max clips a single face just like the whole mesh.
+    assert(!mesh_hittable.intersect_primitive(1, ray, 0.0, 2.0).hit);
+
+    // Closest hit over intersect_primitive(i) for all faces, with the same
+    // shrinking t_max a BVH leaf will use, equals the brute-force loop exactly.
+    for (const TriangleMesh* candidate_mesh : {&mesh, &reversed_order, &tetra}) {
+        for (const Ray& probe : {
+                 ray,
+                 Ray{Point3{0.2, -0.3, 1.0}, Vec3{0.0, 0.0, -1.0}},
+                 Ray{Point3{0.0, 0.0, -6.0}, Vec3{0.05, 0.1, 1.0}},
+                 Ray{Point3{0.1, 0.1, 0.1}, Vec3{1.0, 0.7, -0.3}},
+                 Ray{Point3{5.0, 5.0, 5.0}, Vec3{0.0, 0.0, 1.0}}}) {
+            HitRecord closest;
+            double t_max = infinity;
+            for (std::size_t i = 0; i < candidate_mesh->primitive_count(); ++i) {
+                const HitRecord hit = candidate_mesh->intersect_primitive(i, probe, 0.0, t_max);
+                if (hit.hit) {
+                    closest = hit;
+                    t_max = hit.t;
+                }
+            }
+            assert(same_hit(closest, candidate_mesh->intersect(probe, 0.0, infinity)));
+        }
+    }
 }

@@ -53,4 +53,12 @@ namespace pathtracer {
         return material_id_;
     }
 
+    Aabb Sphere::primitive_bounds(std::size_t /*index*/) const noexcept {
+        const Vec3 extent{radius_, radius_, radius_};
+        Aabb bounds;
+        bounds.expand(center_ - extent);
+        bounds.expand(center_ + extent);
+        return bounds;
+    }
+
 }
