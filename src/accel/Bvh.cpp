@@ -1,6 +1,7 @@
 #include "accel/Bvh.h"
 
 #include <algorithm>
+#include <cassert>
 #include <limits>
 #include <stdexcept>
 
@@ -29,6 +30,7 @@ void Bvh::build(std::span<const std::unique_ptr<Hittable>> objects,
 
     nodes_.clear();
     primitives_.clear();
+    object_count_ = objects.size();
     leaf_count_ = 0;
     max_depth_ = 0;
     max_leaf_size_ = max_leaf_size;
@@ -123,6 +125,65 @@ void Bvh::subdivide(std::uint32_t node_index,
 
     subdivide(left, primitives, depth + 1);
     subdivide(left + 1, primitives, depth + 1);
+}
+
+HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
+                         const Ray& ray, double t_min, double t_max,
+                         TraversalCounters& counters) const noexcept {
+    assert(objects.size() == object_count_);
+    HitRecord closest;
+    if (nodes_.empty()) {
+        return closest;
+    }
+
+    // 1/direction once per ray, reused for every box test.
+    const RayInv inv{ray};
+
+    // Explicit stack instead of recursion: no call overhead in the hot loop,
+    // and the same loop works on the GPU. Each pop pushes at most two nodes,
+    // so the stack never holds more entries than the tree is deep.
+    std::uint32_t stack[bvh_max_depth];
+    int size = 0;
+    stack[size++] = 0;
+
+    // Counted in locals (registers) and written to memory once per ray.
+    std::uint64_t aabb_tests = 0;
+    std::uint64_t primitive_tests = 0;
+
+    while (size > 0) {
+        const BvhNode& node = nodes_[stack[--size]];
+
+        // Tested on pop with the current t_max: a node pushed earlier is
+        // skipped if a closer hit was found since.
+        ++aabb_tests;
+        if (intersect_aabb(node.bounds, inv, t_min, t_max) == Aabb::infinity) {
+            continue;
+        }
+
+        if (node.is_leaf()) {
+            const std::uint32_t end = node.first_or_left + node.count;
+            for (std::uint32_t i = node.first_or_left; i < end; ++i) {
+                const PrimitiveRef ref = primitives_[i];
+                ++primitive_tests;
+                const HitRecord hit = objects[ref.object]->intersect_primitive(
+                    ref.index, ray, t_min, t_max);
+                if (hit.hit) {
+                    // Nodes are not visited in distance order, so keep going,
+                    // but reject everything (boxes included) beyond this hit.
+                    closest = hit;
+                    t_max = hit.t;
+                }
+            }
+        } else {
+            assert(size + 2 <= bvh_max_depth);
+            stack[size++] = node.first_or_left;
+            stack[size++] = node.first_or_left + 1;
+        }
+    }
+
+    counters.aabb_tests += aabb_tests;
+    counters.primitive_tests += primitive_tests;
+    return closest;
 }
 
 std::span<const BvhNode> Bvh::nodes() const noexcept {

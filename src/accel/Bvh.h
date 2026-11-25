@@ -31,6 +31,12 @@ struct BvhNode {
 };
 static_assert(sizeof(BvhNode) == 56, "48 bytes of bounds + two 32-bit indices");
 
+// Work done by traversal, for "tests per ray" statistics.
+struct TraversalCounters {
+    std::uint64_t aabb_tests{0};
+    std::uint64_t primitive_tests{0};
+};
+
 // Traversal uses a fixed-size stack, so the builder refuses deeper trees.
 inline constexpr int bvh_max_depth = 64;
 
@@ -43,6 +49,14 @@ public:
     // The objects must outlive the BVH's use and must not change after the build.
     void build(std::span<const std::unique_ptr<Hittable>> objects,
                std::uint32_t max_leaf_size = 4);
+
+    // Closest hit in [t_min, t_max) over all primitives, or hit == false.
+    // `objects` must be the same list the BVH was built from. Returns exactly
+    // what brute force over the same objects returns, except that among hits
+    // at an identical t a different primitive may win.
+    [[nodiscard]] HitRecord intersect(
+        std::span<const std::unique_ptr<Hittable>> objects, const Ray& ray,
+        double t_min, double t_max, TraversalCounters& counters) const noexcept;
 
     // Empty for a scene without primitives; otherwise nodes()[0] is the root.
     [[nodiscard]] std::span<const BvhNode> nodes() const noexcept;
@@ -61,6 +75,7 @@ private:
 
     std::vector<BvhNode> nodes_;
     std::vector<PrimitiveRef> primitives_;
+    std::size_t object_count_{0};
     std::size_t leaf_count_{0};
     int max_depth_{0};
     std::uint32_t max_leaf_size_{4};
