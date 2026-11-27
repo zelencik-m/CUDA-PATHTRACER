@@ -11,6 +11,13 @@ bool approximately_equal(double lhs, double rhs, double tolerance = 1e-12) {
     return std::abs(lhs - rhs) <= tolerance;
 }
 
+bool same_hit(const pathtracer::HitRecord& lhs, const pathtracer::HitRecord& rhs) {
+    if (lhs.hit != rhs.hit) return false;
+    if (!lhs.hit) return true;
+    return lhs.t == rhs.t && lhs.point == rhs.point && lhs.normal == rhs.normal
+        && lhs.front_face == rhs.front_face && lhs.material_id == rhs.material_id;
+}
+
 }  // namespace
 
 int main() {
@@ -81,4 +88,20 @@ int main() {
         invalid_radius_threw = true;
     }
     assert(invalid_radius_threw);
+
+    // Primitive interface: a sphere is one primitive with a center +- radius box.
+    const pathtracer::Hittable& as_hittable = sphere;
+    assert(as_hittable.primitive_count() == 1);
+    const Sphere offset{Point3{1.0, 2.0, 3.0}, 0.5, material_id};
+    const pathtracer::Aabb bounds = offset.primitive_bounds(0);
+    assert((bounds.min == std::array<double, 3>{0.5, 1.5, 2.5}));
+    assert((bounds.max == std::array<double, 3>{1.5, 2.5, 3.5}));
+
+    for (const Ray& probe : {
+             Ray{Point3{0.0, 0.0, 0.0}, Vec3{0.0, 0.0, -1.0}},   // hit
+             Ray{Point3{0.0, 0.0, -1.0}, Vec3{0.3, 0.1, 1.0}},   // from inside
+             Ray{Point3{2.0, 0.0, 0.0}, Vec3{0.0, 0.0, -1.0}}}) { // miss
+        assert(same_hit(as_hittable.intersect_primitive(0, probe, t_min, t_max),
+                        sphere.intersect(probe, t_min, t_max)));
+    }
 }

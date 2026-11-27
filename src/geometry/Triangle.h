@@ -13,6 +13,7 @@ public:
     [[nodiscard]] HitRecord intersect(
         const Ray& ray, double t_min, double t_max) const noexcept override;
     [[nodiscard]] MaterialId material_id() const noexcept override;
+    [[nodiscard]] Aabb primitive_bounds(std::size_t index) const noexcept override;
 
 private:
     Point3 a_;

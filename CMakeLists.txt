@@ -9,6 +9,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(pathtracer_core
+    src/accel/Bvh.cpp
+    src/geometry/Aabb.cpp
     src/geometry/Ray.cpp
     src/geometry/ObjLoader.cpp
     src/geometry/Sphere.cpp
@@ -55,6 +57,12 @@ if(BUILD_TESTING)
     add_executable(ray_tests tests/RayTests.cpp)
     target_link_libraries(ray_tests PRIVATE pathtracer_core)
     add_test(NAME ray_tests COMMAND ray_tests)
+    add_executable(aabb_tests tests/AabbTests.cpp)
+    target_link_libraries(aabb_tests PRIVATE pathtracer_core)
+    add_test(NAME aabb_tests COMMAND aabb_tests)
+    add_executable(bvh_tests tests/BvhTests.cpp)
+    target_link_libraries(bvh_tests PRIVATE pathtracer_core)
+    add_test(NAME bvh_tests COMMAND bvh_tests)
     add_executable(sphere_tests tests/SphereTests.cpp)
     target_link_libraries(sphere_tests PRIVATE pathtracer_core)
     add_test(NAME sphere_tests COMMAND sphere_tests)

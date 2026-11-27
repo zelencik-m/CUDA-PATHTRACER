@@ -63,7 +63,7 @@ Color PathIntegrator::trace(
         ++counters.rays;
         const HitRecord hit = scene_.intersect(
             ray, minimum_hit_distance,
-            std::numeric_limits<double>::infinity());
+            std::numeric_limits<double>::infinity(), counters.traversal);
 
         if (!hit.hit) {
             return throughput * sky_color(ray);

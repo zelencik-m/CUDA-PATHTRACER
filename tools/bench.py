@@ -14,7 +14,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench reference            render reference images (once, from good code)
 
 Advanced flags: run --cases A B --repeats N --warmup N --binary PATH --no-build;
-compare --metric render_s|total_s|process_s; profile --spp N --top N --report FILE --tool ...
+compare --metric render_s|total_s|process_s|bvh_build_s; profile --spp N --top N --report FILE --tool ...
 """
 
 import argparse
@@ -43,7 +43,7 @@ PROFILE_DIR = REPO / "benchmarks" / "profiles"
 NOISY_CV = 0.03  # render-time coefficient of variation above which we warn
 MIN_EFFECT = 0.03  # median change below which compare never claims faster/slower
 CHECK_RATIO = 1.10  # rmse may grow by at most 10% before compare flags it
-SUMMARY_KEYS = ["scene_load_s", "render_s", "output_s", "total_s", "process_s", "mrays_per_s"]
+SUMMARY_KEYS = ["scene_load_s", "bvh_build_s", "render_s", "output_s", "total_s", "process_s", "mrays_per_s"]
 
 
 # ----------------------------------------------------------------------------
@@ -419,7 +419,9 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         progress(f"run {i + 1}/{repeats}")
         stats, process_s = render_once(binary, case, image_path)
         t = stats["timings_s"]
-        runs.append({"scene_load_s": t["scene_load"], "render_s": t["render"],
+        runs.append({"scene_load_s": t["scene_load"],
+                     # Absent in stats schema 1 (before the BVH): no build phase.
+                     "bvh_build_s": t.get("bvh_build", 0.0), "render_s": t["render"],
                      "output_s": t["output"], "total_s": t["total"],
                      "process_s": process_s,
                      "mrays_per_s": stats["derived"]["mrays_per_s"],
@@ -463,6 +465,10 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         "runs": [{k: v for k, v in r.items()} for r in runs],
         "summary": summary,
         "rays": runs[0]["rays"],
+        # Deterministic (fixed seed) like rays, so taken from one run. None in
+        # results recorded before the counters existed.
+        "aabb_tests_per_ray": runs[0]["stats"]["derived"].get("aabb_tests_per_ray"),
+        "primitive_tests_per_ray": runs[0]["stats"]["derived"].get("primitive_tests_per_ray"),
         "image": rel(image_path),
         "image_sha256": hashes[-1],
         "deterministic": deterministic,
@@ -494,19 +500,39 @@ def memory_notes(ma, mb):
     return notes
 
 
+def tests_per_ray(c):
+    """'box / prim' tests per ray, or '-' for results without counters."""
+    box, prim = c.get("aabb_tests_per_ray"), c.get("primitive_tests_per_ray")
+    if box is None or prim is None:
+        return "-"
+    return f"{box:.1f} / {prim:.1f}"
+
+
+def work_notes(ca, cb):
+    """Notes for compare when the intersection work per ray changed."""
+    notes = []
+    for key, label in (("aabb_tests_per_ray", "box tests/ray"),
+                       ("primitive_tests_per_ray", "prim tests/ray")):
+        a, b = ca.get(key), cb.get(key)
+        if a is not None and b is not None and abs(a - b) > 1e-9 * max(a, b, 1.0):
+            notes.append(f"{label} {a:.3g} → {b:.3g}")
+    return notes
+
+
 def print_run_table(cases):
-    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "peak mem",
-              "render allocs", "determ.", "rmse vs ref"]
+    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "tests/ray box / prim",
+              "peak mem", "render allocs", "determ.", "rmse vs ref"]
     rows = []
     for name, c in cases.items():
         s, cor = c["summary"], c["correctness"]
         rows.append([name, f"{s['render_s']['median']:.4f}", f"{s['render_s']['cv']:.1%}",
                      f"{s['total_s']['median']:.4f}", f"{s['mrays_per_s']['median']:.3g}",
+                     tests_per_ray(c),
                      mib(c["memory"]["peak_resident_bytes"]) if c.get("memory") else "-",
                      str(c["memory"]["render_allocations"]) if c.get("memory") else "-",
                      "yes" if c["deterministic"] else yellow("NO"),
                      f"{cor['rmse']:.4f} (lf {cor['rmse_lowfreq']:.4f})" if cor else "-"])
-    table(rows, header, right=(1, 2, 3, 4, 5, 6))
+    table(rows, header, right=(1, 2, 3, 4, 5, 6, 7))
 
 
 def cmd_run(args):
@@ -697,10 +723,16 @@ def cmd_compare(args):
             md_rows.append(f"| {name} | | | workload differs — not comparable | | | | | | |")
             rows.append([name, "", "", "", "", "", "", yellow("workload differs"), "", ""])
             continue
+        if args.metric not in ca["summary"] or args.metric not in cb["summary"]:
+            # e.g. bvh_build_s in results recorded before the BVH existed.
+            md_rows.append(f"| {name} | | | {args.metric} n/a in one result | | | | | | |")
+            rows.append([name, "", "", "", "", "", "", yellow(f"{args.metric} n/a"), "", ""])
+            continue
         sa, sb = ca["summary"][args.metric], cb["summary"][args.metric]
         speed = sa["median"] / sb["median"] if sb["median"] else float("inf")
         mra, mrb = ca["summary"]["mrays_per_s"]["median"], cb["summary"]["mrays_per_s"]["median"]
         notes = "; ".join(([] if ca["rays"] == cb["rays"] else ["ray count changed (sampling change?)"])
+                          + work_notes(ca, cb)
                           + memory_notes(ca.get("memory"), cb.get("memory")))
         v = verdict(sa, sb) if not rough else "rough (quick run)"
         note = image_note(ca, cb)
@@ -1050,7 +1082,7 @@ def main():
     c.add_argument("b", nargs="?", help="after: label or file (default: newest)")
     c.add_argument("--markdown", action="store_true",
                    help="print GitHub-Markdown (plain text) for pasting into notes")
-    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s"],
+    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s", "bvh_build_s"],
                    help="render_s: rendering only (default); total_s: load+render+output; "
                         "process_s: whole program incl. start-up")
     c.set_defaults(func=cmd_compare)

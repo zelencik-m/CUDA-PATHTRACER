@@ -5,6 +5,9 @@
 #include <fstream>
 #include <stdexcept>
 
+// Version 2: added config.accel, scene.primitives, bvh and timings_s.bvh_build.
+// render time now depends on the acceleration structure.
+
 // Build information is injected by CMake so every stats file records how the
 // binary was compiled. An empty build type means no optimization flags.
 #ifndef PATHTRACER_BUILD_TYPE
@@ -17,10 +20,16 @@
 namespace pathtracer {
 namespace {
 
-constexpr int stats_schema_version = 1;
+constexpr int stats_schema_version = 2;
 
 double per_second(double count, double seconds) {
     return seconds > 0.0 ? count / seconds : 0.0;
+}
+
+double ratio(std::uint64_t numerator, std::uint64_t denominator) {
+    return denominator > 0
+        ? static_cast<double>(numerator) / static_cast<double>(denominator)
+        : 0.0;
 }
 
 }  // namespace
@@ -49,11 +58,27 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"samples_per_pixel", config.samples_per_pixel},
         {"max_bounces", config.max_bounces},
         {"seed", config.seed},
+        {"accel", to_string(config.accel)},
         {"output", config.output_path.string()},
     };
-    root["scene"] = {{"objects", stats.object_count}};
+    root["scene"] = {
+        {"objects", stats.object_count},
+        {"primitives", stats.primitive_count},
+    };
+    if (stats.bvh) {
+        root["bvh"] = {
+            {"nodes", stats.bvh->nodes},
+            {"leaves", stats.bvh->leaves},
+            {"max_depth", stats.bvh->max_depth},
+            {"max_leaf_size", stats.bvh->max_leaf_size},
+            {"memory_bytes", stats.bvh->memory_bytes},
+        };
+    } else {
+        root["bvh"] = nullptr;
+    }
     root["timings_s"] = {
         {"scene_load", stats.timings.scene_load_s},
+        {"bvh_build", stats.timings.bvh_build_s},
         {"render", stats.timings.render_s},
         {"output", stats.timings.output_s},
         {"total", stats.timings.total_s},
@@ -61,6 +86,8 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
     root["counters"] = {
         {"rays", stats.counters.rays},
         {"samples", samples},
+        {"aabb_tests", stats.counters.traversal.aabb_tests},
+        {"primitive_tests", stats.counters.traversal.primitive_tests},
     };
     root["memory"] = {
         {"peak_resident_bytes", stats.memory.peak_resident_bytes},
@@ -74,6 +101,10 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
          per_second(static_cast<double>(stats.counters.rays), stats.timings.render_s) / 1e6},
         {"msamples_per_s",
          per_second(static_cast<double>(samples), stats.timings.render_s) / 1e6},
+        {"aabb_tests_per_ray",
+         ratio(stats.counters.traversal.aabb_tests, stats.counters.rays)},
+        {"primitive_tests_per_ray",
+         ratio(stats.counters.traversal.primitive_tests, stats.counters.rays)},
     };
 
     std::ofstream output(path);

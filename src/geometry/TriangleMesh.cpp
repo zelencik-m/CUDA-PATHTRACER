@@ -1,5 +1,6 @@
 #include "geometry/TriangleMesh.h"
 
+#include <cassert>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -45,23 +46,51 @@ HitRecord TriangleMesh::intersect(
     const Ray& ray, double t_min, double t_max) const noexcept {
     HitRecord closest_hit;
     for (std::size_t i = 0; i < faces_.size(); ++i) {
-        const Face& face = faces_[i];
-        const Point3& a = vertices_[face[0]];
-        const Point3& b = vertices_[face[1]];
-        const Point3& c = vertices_[face[2]];
-        const auto t = intersect_triangle(ray, t_min, t_max, a, b, c);
-        if (!t) {
-            continue;
+        const HitRecord candidate = intersect_face(i, ray, t_min, t_max);
+        if (candidate.hit) {
+            closest_hit = candidate;
+            t_max = candidate.t;
         }
-
-        closest_hit.hit = true;
-        closest_hit.t = *t;
-        closest_hit.point = ray.at(*t);
-        closest_hit.material_id = material_id_;
-        closest_hit.set_face_normal(ray, face_normals_[i]);
-        t_max = *t;
     }
     return closest_hit;
+}
+
+std::size_t TriangleMesh::primitive_count() const noexcept {
+    return faces_.size();
+}
+
+Aabb TriangleMesh::primitive_bounds(std::size_t index) const noexcept {
+    assert(index < faces_.size());
+    Aabb bounds;
+    for (const std::size_t vertex : faces_[index]) {
+        bounds.expand(vertices_[vertex]);
+    }
+    return bounds;
+}
+
+HitRecord TriangleMesh::intersect_primitive(
+    std::size_t index, const Ray& ray, double t_min, double t_max) const noexcept {
+    assert(index < faces_.size());
+    return intersect_face(index, ray, t_min, t_max);
+}
+
+HitRecord TriangleMesh::intersect_face(
+    std::size_t index, const Ray& ray, double t_min, double t_max) const noexcept {
+    const Face& face = faces_[index];
+    const auto t = intersect_triangle(
+        ray, t_min, t_max,
+        vertices_[face[0]], vertices_[face[1]], vertices_[face[2]]);
+    if (!t) {
+        return {};
+    }
+
+    HitRecord record;
+    record.hit = true;
+    record.t = *t;
+    record.point = ray.at(*t);
+    record.material_id = material_id_;
+    record.set_face_normal(ray, face_normals_[index]);
+    return record;
 }
 
 MaterialId TriangleMesh::material_id() const noexcept {
