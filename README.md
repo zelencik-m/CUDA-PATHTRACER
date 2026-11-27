@@ -222,6 +222,12 @@ image against a reference:
 ./bench list               # saved results and their labels
 ```
 
+The `mesh-bunny` case needs `assets/bunny.obj`, which is not in Git (13.7 MB):
+a Stanford bunny OBJ with 144,046 triangles, placed twice in
+`scenes/bench_bunny.json`. The benchmark hashes every input file, so results
+made with a different bunny file are reported as a different workload and are
+not compared.
+
 See [docs/benchmarking.md](docs/benchmarking.md) for the methodology and
 [docs/profiling.md](docs/profiling.md) for reading profiles. Each optimization
 is written up in [docs/experiments/](docs/experiments/).
