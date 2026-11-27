@@ -420,7 +420,6 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         stats, process_s = render_once(binary, case, image_path)
         t = stats["timings_s"]
         runs.append({"scene_load_s": t["scene_load"],
-                     # Absent in stats schema 1 (before the BVH): no build phase.
                      "bvh_build_s": t.get("bvh_build", 0.0), "render_s": t["render"],
                      "output_s": t["output"], "total_s": t["total"],
                      "process_s": process_s,
@@ -465,8 +464,6 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         "runs": [{k: v for k, v in r.items()} for r in runs],
         "summary": summary,
         "rays": runs[0]["rays"],
-        # Deterministic (fixed seed) like rays, so taken from one run. None in
-        # results recorded before the counters existed.
         "aabb_tests_per_ray": runs[0]["stats"]["derived"].get("aabb_tests_per_ray"),
         "primitive_tests_per_ray": runs[0]["stats"]["derived"].get("primitive_tests_per_ray"),
         "image": rel(image_path),
@@ -501,7 +498,6 @@ def memory_notes(ma, mb):
 
 
 def tests_per_ray(c):
-    """'box / prim' tests per ray, or '-' for results without counters."""
     box, prim = c.get("aabb_tests_per_ray"), c.get("primitive_tests_per_ray")
     if box is None or prim is None:
         return "-"
@@ -509,7 +505,6 @@ def tests_per_ray(c):
 
 
 def work_notes(ca, cb):
-    """Notes for compare when the intersection work per ray changed."""
     notes = []
     for key, label in (("aabb_tests_per_ray", "box tests/ray"),
                        ("primitive_tests_per_ray", "prim tests/ray")):
@@ -724,7 +719,6 @@ def cmd_compare(args):
             rows.append([name, "", "", "", "", "", "", yellow("workload differs"), "", ""])
             continue
         if args.metric not in ca["summary"] or args.metric not in cb["summary"]:
-            # e.g. bvh_build_s in results recorded before the BVH existed.
             md_rows.append(f"| {name} | | | {args.metric} n/a in one result | | | | | | |")
             rows.append([name, "", "", "", "", "", "", yellow(f"{args.metric} n/a"), "", ""])
             continue

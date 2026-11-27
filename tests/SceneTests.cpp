@@ -25,8 +25,6 @@ bool same_hit(const pathtracer::HitRecord& lhs, const pathtracer::HitRecord& rhs
             && lhs.front_face == rhs.front_face && lhs.material_id == rhs.material_id);
 }
 
-// Scene::intersect must use the BVH once built, give the same answers as brute
-// force, and stop using a BVH that no longer covers every object.
 void test_bvh_dispatch() {
     using pathtracer::Point3;
     using pathtracer::Ray;
@@ -37,7 +35,7 @@ void test_bvh_dispatch() {
     const double infinity = std::numeric_limits<double>::infinity();
     const Ray forward_ray{Point3{0.0, 0.0, 0.0}, Vec3{0.0, 0.0, -1.0}};
 
-    // Empty scene: building is allowed, and nothing is hit.
+    // Empty scene.
     Scene empty;
     assert(!empty.has_bvh());
     assert(empty.primitive_count() == 0);
@@ -56,7 +54,6 @@ void test_bvh_dispatch() {
     scene.add_hittable(Sphere{Point3{0.0, -1001.0, -3.0}, 1000.0, red});
     scene.add_hittable(pathtracer::Triangle{
         Point3{-2.0, -1.0, -5.0}, Point3{2.0, -1.0, -5.0}, Point3{0.0, 2.0, -5.0}, blue});
-    // A 2x2 quad split into two faces, to the left of the camera.
     scene.add_hittable(pathtracer::TriangleMesh{
         {Point3{-3.0, -1.0, -2.0}, Point3{-1.0, -1.0, -2.0},
          Point3{-1.0, 1.0, -2.5}, Point3{-3.0, 1.0, -2.5}},
@@ -69,7 +66,6 @@ void test_bvh_dispatch() {
     assert(scene.has_bvh());
     assert(scene.bvh().primitives().size() == 6);
 
-    // A fan of rays from the camera covering every object and some misses.
     int hits = 0;
     for (int y = -20; y <= 20; ++y) {
         for (int x = -20; x <= 20; ++x) {
@@ -83,22 +79,18 @@ void test_bvh_dispatch() {
     }
     assert(hits > 0);
 
-    // Adding an object after the build discards the BVH: the stale tree does
-    // not know about the new sphere in front of the camera and would miss it.
+    // Adding an object discards the BVH.
     scene.add_hittable(Sphere{Point3{0.0, 0.0, -1.0}, 0.25, blue});
     assert(!scene.has_bvh());
     const auto new_hit = scene.intersect(forward_ray, t_min, infinity);
     assert(new_hit.hit && new_hit.t == 0.75 && new_hit.material_id == blue);
 
-    // Rebuilding includes it again.
     scene.build_bvh();
     assert(scene.has_bvh());
     assert(scene.bvh().primitives().size() == 7);
     assert(same_hit(scene.intersect(forward_ray, t_min, infinity), new_hit));
 }
 
-// The counting overload returns the same hit and adds (never resets) the
-// work done: box and primitive tests with a BVH, every primitive without.
 void test_traversal_counters() {
     using pathtracer::Point3;
     using pathtracer::Ray;
@@ -125,7 +117,7 @@ void test_traversal_counters() {
         grey});
     assert(scene.primitive_count() == 4);
 
-    // Brute force: every primitive, no boxes, accumulated across calls.
+    // Brute force counts every primitive.
     TraversalCounters brute;
     assert(same_hit(scene.intersect(forward_ray, t_min, infinity, brute),
                     scene.intersect(forward_ray, t_min, infinity)));
@@ -141,7 +133,7 @@ void test_traversal_counters() {
     assert(counters.aabb_tests > 1);
     assert(counters.primitive_tests >= 1 && counters.primitive_tests < 4);
 
-    // A ray that misses the root box: exactly one box test, added on top.
+    // Miss at the root: one box test.
     const TraversalCounters before = counters;
     assert(!scene.intersect(up_ray, t_min, infinity, counters).hit);
     assert(counters.aabb_tests == before.aabb_tests + 1);

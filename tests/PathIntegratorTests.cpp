@@ -179,8 +179,7 @@ void test_counts_traced_rays() {
     }
 }
 
-// A diffuse ground sphere plus a two-face mesh: three primitives, so brute
-// force and the object count (two) give different numbers.
+// Ground sphere and a two-face mesh: two objects, three primitives.
 Scene counting_scene() {
     Scene scene;
     const auto grey = scene.add_material(Lambertian{Color{0.5, 0.5, 0.5}});
@@ -195,7 +194,6 @@ Scene counting_scene() {
 void test_counts_traversal_work() {
     const Ray toward_mesh{Point3{}, Vec3{0, 0, -1}};
     {
-        // Without a BVH every ray tests every primitive and no boxes.
         const Scene scene = counting_scene();
         const PathIntegrator integrator{scene, 1};
         Sampler sampler{42};
@@ -206,15 +204,12 @@ void test_counts_traversal_work() {
               "brute force tests every primitive for every ray");
     }
     {
-        // With a BVH (one primitive per leaf) a ray tests boxes and only
-        // the primitives in the leaves it reaches.
         Scene scene = counting_scene();
         scene.build_bvh(1);
         const PathIntegrator integrator{scene, 1};
         Sampler sampler{42};
         RenderCounters counters;
-        // Starts above the scene: the camera position itself is inside the
-        // ground sphere's huge box, so a ray from there always enters the root.
+        // The camera origin is inside the ground sphere's box.
         static_cast<void>(integrator.trace(Ray{Point3{0, 5, 0}, Vec3{0, 1, 0}}, sampler, counters));
         check(counters.rays == 1, "a ray into the sky is one traced ray");
         check(counters.traversal.aabb_tests == 1 && counters.traversal.primitive_tests == 0,

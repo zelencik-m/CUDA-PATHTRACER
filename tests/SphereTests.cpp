@@ -89,7 +89,7 @@ int main() {
     }
     assert(invalid_radius_threw);
 
-    // Primitive interface: a sphere is one primitive with a center +- radius box.
+    // Primitive interface.
     const pathtracer::Hittable& as_hittable = sphere;
     assert(as_hittable.primitive_count() == 1);
     const Sphere offset{Point3{1.0, 2.0, 3.0}, 0.5, material_id};

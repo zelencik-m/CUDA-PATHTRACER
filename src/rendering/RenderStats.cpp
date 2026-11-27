@@ -5,9 +5,6 @@
 #include <fstream>
 #include <stdexcept>
 
-// Version 2: added config.accel, scene.primitives, bvh and timings_s.bvh_build.
-// render time now depends on the acceleration structure.
-
 // Build information is injected by CMake so every stats file records how the
 // binary was compiled. An empty build type means no optimization flags.
 #ifndef PATHTRACER_BUILD_TYPE

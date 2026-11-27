@@ -18,18 +18,10 @@ public:
         const Ray& ray, double t_min, double t_max) const noexcept = 0;
     [[nodiscard]] virtual MaterialId material_id() const noexcept = 0;
 
-    // A Hittable is made of primitive_count() primitives (a sphere, a triangle,
-    // or one mesh face each) that an acceleration structure can sort
-    // individually. Indices passed below must be in [0, primitive_count()).
+    // Primitives are the units a BVH sorts: the object itself, or one mesh face.
     [[nodiscard]] virtual std::size_t primitive_count() const noexcept { return 1; }
-
-    // Pure virtual on purpose: a primitive without bounds would be invisible
-    // to the BVH, so forgetting it must be a compile error.
     [[nodiscard]] virtual Aabb primitive_bounds(std::size_t index) const noexcept = 0;
-
-    // Closest hit with one primitive in [t_min, t_max). Must report exactly
-    // what intersect() reports for that primitive, so BVH and brute-force
-    // traversal produce identical results.
+    // Must match intersect() for that primitive.
     [[nodiscard]] virtual HitRecord intersect_primitive(
         std::size_t index, const Ray& ray, double t_min, double t_max) const noexcept {
         static_cast<void>(index);

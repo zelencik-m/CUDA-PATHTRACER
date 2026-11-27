@@ -30,7 +30,6 @@ std::string display_path(const std::filesystem::path& path) {
     return relative.string();
 }
 
-// Size of the scene's BVH for printing and stats, or empty without one.
 std::optional<pathtracer::BvhInfo> bvh_info(const pathtracer::Scene& scene) {
     if (!scene.has_bvh()) {
         return std::nullopt;
@@ -45,7 +44,6 @@ std::optional<pathtracer::BvhInfo> bvh_info(const pathtracer::Scene& scene) {
     };
 }
 
-// Fixed-point with one decimal: format_count would round 2.1 and 2.4 alike.
 std::string format_fixed(double value) {
     char buffer[32];
     std::snprintf(buffer, sizeof buffer, "%.1f", value);
@@ -175,8 +173,7 @@ int main(int argc, char* argv[]) {
         config.camera_up = loaded.camera.camera_up;
         config.vertical_fov_degrees = loaded.camera.vertical_fov_degrees;
 
-        // Its own phase: not part of loading, and before the render
-        // allocation snapshot, since building allocates and rendering must not.
+        // Built before the render allocation snapshot.
         if (config.accel == pathtracer::Accel::bvh) {
             const pathtracer::Stopwatch bvh_timer;
             loaded.scene.build_bvh(config.bvh_max_leaf_size);

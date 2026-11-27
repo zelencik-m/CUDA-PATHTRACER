@@ -107,13 +107,13 @@ int main() {
         assert(threw);
     }
 
-    // Primitive interface: one primitive, bounds = min/max of the vertices.
+    // Primitive interface.
     const Hittable& as_hittable = triangle;
     assert(as_hittable.primitive_count() == 1);
     const Aabb bounds = as_hittable.primitive_bounds(0);
     assert((bounds.min == std::array<double, 3>{0.0, 0.0, -2.0}));
     assert((bounds.max == std::array<double, 3>{2.0, 2.0, -2.0}));
-    // Axis-aligned triangle: flat but not empty box.
+    // Axis-aligned triangle: flat box.
     assert(!bounds.empty() && bounds.extent(2) == 0.0);
 
     for (const Ray& probe : {

@@ -35,7 +35,7 @@ std::size_t total_primitives(std::span<const std::unique_ptr<Hittable>> objects)
     return total;
 }
 
-// Flat grid in the y = 0 plane with 2 * size * size faces.
+// Grid in the y = 0 plane, 2 * size^2 faces.
 TriangleMesh grid_mesh(int size, double spacing) {
     std::vector<Point3> vertices;
     for (int z = 0; z <= size; ++z) {
@@ -56,8 +56,7 @@ TriangleMesh grid_mesh(int size, double spacing) {
     return TriangleMesh{std::move(vertices), std::move(faces), material};
 }
 
-// Random spheres and triangles (every 5th triangle axis-aligned, so its box is
-// flat), plus one grid mesh. Objects alternate between two material ids.
+// Random spheres, triangles (some axis-aligned) and one grid mesh.
 Objects random_scene(std::mt19937& rng, int spheres, int triangles, int grid_size,
                      MaterialId even = material, MaterialId odd = material) {
     std::uniform_real_distribution<double> position(-10.0, 10.0);
@@ -95,13 +94,13 @@ bool same_box(const Aabb& lhs, const Aabb& rhs) {
     return lhs.min == rhs.min && lhs.max == rhs.max;
 }
 
-// Walks the whole tree and checks every structural invariant.
+// Checks the structural invariants of a built tree.
 void validate(const Bvh& bvh, const Objects& objects) {
     const std::size_t total = total_primitives(objects);
     const auto nodes = bvh.nodes();
     const auto refs = bvh.primitives();
 
-    // Every (object, index) pair appears exactly once: nothing lost or duplicated.
+    // Each primitive appears exactly once.
     assert(refs.size() == total);
     std::set<std::pair<std::uint32_t, std::uint32_t>> unique_refs;
     for (const PrimitiveRef& ref : refs) {
@@ -131,12 +130,12 @@ void validate(const Bvh& bvh, const Objects& objects) {
         deepest = std::max(deepest, depth);
 
         if (!node.is_leaf()) {
-            // Children come after their parent, so there can be no cycles.
+            // Children follow their parent, so no cycles.
             const std::size_t left = node.first_or_left;
             assert(left > i && left + 1 < nodes.size());
             assert(node.bounds.contains(nodes[left].bounds));
             assert(node.bounds.contains(nodes[left + 1].bounds));
-            // Interior bounds are exactly the union of the children.
+            // Interior bounds are the union of the children.
             Aabb children = nodes[left].bounds;
             children.expand(nodes[left + 1].bounds);
             assert(same_box(node.bounds, children));
@@ -156,9 +155,9 @@ void validate(const Bvh& bvh, const Objects& objects) {
             const Point3 c = bounds.centroid();
             centroids.insert({c.x(), c.y(), c.z()});
         }
-        // Leaf bounds are tight: exactly the union of their primitives.
+        // Leaf bounds are the union of their primitives.
         assert(same_box(node.bounds, leaf_union));
-        // Oversized leaves only when nothing could separate the centroids.
+        // Oversized leaves only for coincident centroids.
         assert(node.count <= bvh.max_leaf_size() || centroids.size() == 1);
     };
     walk(0, 1);
@@ -178,9 +177,7 @@ bool same_hit(const HitRecord& lhs, const HitRecord& rhs) {
         && lhs.front_face == rhs.front_face && lhs.material_id == rhs.material_id;
 }
 
-// Rays that stress the corner cases: origins inside and outside the scene,
-// zero direction components (inv_dir = +-inf), unnormalized lengths, and a
-// share aimed at a random primitive so that many rays actually hit.
+// Rays from inside and outside the scene, axis-parallel and unnormalized.
 Ray random_ray(std::mt19937& rng, const Scene& scene) {
     std::uniform_real_distribution<double> unit(0.0, 1.0);
     std::uniform_real_distribution<double> coordinate(-15.0, 15.0);
@@ -244,7 +241,6 @@ void test_single_sphere() {
 }
 
 void test_leaf_threshold() {
-    // Exactly max_leaf_size primitives fit in one leaf; one more splits.
     const Objects four = spheres_at({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}});
     Bvh bvh;
     bvh.build(four, 4);
@@ -258,14 +254,13 @@ void test_leaf_threshold() {
 }
 
 void test_identical_centroids() {
-    // No axis separates the centroids: the build must stop with one big leaf.
+    // Coincident centroids: one leaf.
     const Objects same(spheres_at(std::vector<Point3>(100, Point3{1.0, 1.0, 1.0})));
     Bvh bvh;
     bvh.build(same, 4);
     assert(bvh.nodes().size() == 1 && bvh.nodes()[0].count == 100);
     validate(bvh, same);
 
-    // Half identical, half spread out: still terminates, still valid.
     std::vector<Point3> centers(50, Point3{0.0, 0.0, 0.0});
     for (int i = 0; i < 50; ++i) centers.emplace_back(i + 1.0, 0.5 * i, -i);
     const Objects mixed = spheres_at(centers);
@@ -285,8 +280,7 @@ void test_random_scenes() {
 }
 
 void test_balanced_depth() {
-    // Median split halves the count at every level, so with one primitive per
-    // leaf the depth is exactly ceil(log2 N) + 1.
+    // Median split with leaf size 1: depth ceil(log2 N) + 1.
     std::mt19937 rng{99};
     for (const int n : {1, 2, 3, 7, 8, 9, 100, 1000}) {
         const Objects objects = random_scene(rng, n, 0, 0);
@@ -317,7 +311,6 @@ void test_deterministic_and_rebuild() {
         assert(first.primitives()[i].index == second.primitives()[i].index);
     }
 
-    // Rebuilding the same Bvh object over another scene leaves no stale state.
     const Objects smaller = random_scene(rng, 10, 5, 0);
     first.build(smaller, 2);
     assert(first.max_leaf_size() == 2);
@@ -332,12 +325,10 @@ void test_traversal_matches_brute_force() {
     const MaterialId red = scene.add_material(Lambertian{Color{0.8, 0.1, 0.1}});
     const MaterialId blue = scene.add_material(Lambertian{Color{0.1, 0.1, 0.8}});
 
-    // Spheres from small to large, triangles with some flat boxes, a grid
-    // mesh, and two materials so that a wrong winner is visible.
     for (auto& object : random_scene(rng, 200, 200, 15, red, blue)) {
         scene.add_hittable(std::move(object));
     }
-    // One giant sphere whose box overlaps everything, like the ground spheres.
+    // Large sphere whose box overlaps everything.
     scene.add_hittable(Sphere{Point3{0.0, -1010.0, 0.0}, 1000.0, red});
     const std::size_t primitive_count = total_primitives(scene.hittables());
 
@@ -357,7 +348,6 @@ void test_traversal_matches_brute_force() {
             assert(same_hit(actual, expected));
             hits += expected.hit ? 1 : 0;
         }
-        // The test is only meaningful if a good share of rays hit something.
         assert(hits > rays / 4);
 
         const double boxes_per_ray = static_cast<double>(counters.aabb_tests) / rays;
@@ -367,7 +357,6 @@ void test_traversal_matches_brute_force() {
                   << " hits, " << boxes_per_ray << " box tests and "
                   << primitives_per_ray << " primitive tests per ray (brute force: "
                   << primitive_count << ")\n";
-        // Far less work than testing every primitive.
         assert(primitives_per_ray < 0.1 * static_cast<double>(primitive_count));
     }
 }
@@ -377,49 +366,42 @@ void test_traversal_cases() {
     TraversalCounters counters;
     const Ray down_z{Point3{0.0, 0.0, 10.0}, Vec3{0.0, 0.0, -1.0}};
 
-    // Empty BVH: no hit, no work.
+    // Empty BVH.
     const Objects empty;
     bvh.build(empty);
     assert(!bvh.intersect(empty, down_z, t_min, infinity, counters).hit);
     assert(counters.aabb_tests == 0 && counters.primitive_tests == 0);
 
-    // Far sphere first in the list, near sphere last, one per leaf: traversal
-    // must not stop at whichever hit it finds first.
+    // Near hit must win over the first hit found.
     const Objects spheres = spheres_at({{0, 0, -5}, {3, 3, 3}, {-3, -3, 0}, {0, 0, 5}});
     bvh.build(spheres, 1);
     const HitRecord near = bvh.intersect(spheres, down_z, t_min, infinity, counters);
     assert(near.hit && near.t == 4.5);
-    // Same from the other side, so whichever fixed child order a traversal
-    // uses, one of the two rays reaches the far sphere's subtree first.
     const Ray up_z{Point3{0.0, 0.0, -10.0}, Vec3{0.0, 0.0, 1.0}};
     const HitRecord near_from_below = bvh.intersect(spheres, up_z, t_min, infinity, counters);
     assert(near_from_below.hit && near_from_below.t == 4.5);
 
-    // t_max just before the first hit: nothing; just after: the hit.
     assert(!bvh.intersect(spheres, down_z, t_min, 4.5, counters).hit);
     assert(bvh.intersect(spheres, down_z, t_min, 4.6, counters).t == 4.5);
-    // t_max between the two spheres on the ray still finds the near one.
     assert(bvh.intersect(spheres, down_z, t_min, 10.0, counters).t == 4.5);
 
-    // Inside the root box but between primitives: no hit.
+    // Inside the root box, between primitives.
     const Ray between{Point3{1.5, -1.5, 1.0}, Vec3{1.0, -1.0, 0.0}};
     assert(!bvh.intersect(spheres, between, t_min, infinity, counters).hit);
 
-    // A ray far away from everything tests the root box only.
+    // Miss at the root.
     TraversalCounters far_counters;
     const Ray far_away{Point3{100.0, 100.0, 100.0}, Vec3{1.0, 0.0, 0.0}};
     assert(!bvh.intersect(spheres, far_away, t_min, infinity, far_counters).hit);
     assert(far_counters.aabb_tests == 1 && far_counters.primitive_tests == 0);
 
-    // A ray starting inside a sphere reports the far root.
+    // Origin inside a sphere.
     const Ray inside{Point3{0.0, 0.0, 5.0}, Vec3{0.0, 0.0, -1.0}};
     const HitRecord exit = bvh.intersect(spheres, inside, t_min, infinity, counters);
     assert(exit.hit && exit.t == 0.5 && !exit.front_face);
 }
 
-// Ordered traversal: the nearer child is visited first, so the far leaf is
-// dropped by its entry distance and never tests its primitive. Checked from
-// both directions because a fixed child order passes one of them by luck.
+// The nearer child is visited first, from either direction.
 void test_ordered_traversal() {
     const Objects spheres = spheres_at({{0, 0, -5}, {0, 0, 5}});
     Bvh bvh;
@@ -432,12 +414,11 @@ void test_ordered_traversal() {
         TraversalCounters counters;
         const HitRecord hit = bvh.intersect(spheres, ray, t_min, infinity, counters);
         assert(hit.hit && hit.t == 4.5);
-        // Root box, then both children; only the near leaf is opened.
         assert(counters.aabb_tests == 3);
         assert(counters.primitive_tests == 1);
     }
 
-    // A ray through one child's box only: the missed child is never pushed.
+    // Only the hit child is pushed.
     TraversalCounters counters;
     const Ray across{Point3{10.0, 0.0, 5.0}, Vec3{-1.0, 0.0, 0.0}};
     const HitRecord hit = bvh.intersect(spheres, across, t_min, infinity, counters);
