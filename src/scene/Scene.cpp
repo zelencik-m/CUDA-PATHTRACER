@@ -21,7 +21,9 @@ void Scene::add_hittable(std::unique_ptr<Hittable> hittable) {
     if (hittable->material_id() >= materials_.size()) {
         throw std::invalid_argument("hittable references an unknown material");
     }
+    const std::size_t primitives = hittable->primitive_count();
     hittables_.push_back(std::move(hittable));
+    primitive_count_ += primitives;
     // A BVH built before this object would silently miss it. Fall back to
     // brute force, which is always correct, until build_bvh is called again.
     bvh_ = Bvh{};
@@ -42,11 +44,19 @@ const Bvh& Scene::bvh() const noexcept {
 }
 
 HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max) const noexcept {
+    TraversalCounters unused;
+    return intersect(ray, t_min, t_max, unused);
+}
+
+HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max,
+                           TraversalCounters& counters) const noexcept {
     // Same branch for every ray of a render, so it is perfectly predicted.
     if (has_bvh_) {
-        TraversalCounters unused;  // step 6: pass the render's counters through
-        return bvh_.intersect(hittables_, ray, t_min, t_max, unused);
+        return bvh_.intersect(hittables_, ray, t_min, t_max, counters);
     }
+    // Brute force tests every primitive (a mesh loops over all its faces).
+    // Counted in one addition so the reference costs nothing extra.
+    counters.primitive_tests += primitive_count_;
     return intersect_brute_force(ray, t_min, t_max);
 }
 
@@ -70,11 +80,7 @@ const std::vector<std::unique_ptr<Hittable>>& Scene::hittables() const noexcept 
 }
 
 std::size_t Scene::primitive_count() const noexcept {
-    std::size_t count = 0;
-    for (const auto& hittable : hittables_) {
-        count += hittable->primitive_count();
-    }
-    return count;
+    return primitive_count_;
 }
 
 }  // namespace pathtracer

@@ -1,6 +1,8 @@
 #include <exception>
 #include <filesystem>
 #include <iostream>
+#include <cstdint>
+#include <cstdio>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -41,6 +43,13 @@ std::optional<pathtracer::BvhInfo> bvh_info(const pathtracer::Scene& scene) {
         .max_leaf_size = bvh.max_leaf_size(),
         .memory_bytes = bvh.nodes().size_bytes() + bvh.primitives().size_bytes(),
     };
+}
+
+// Fixed-point with one decimal: format_count would round 2.1 and 2.4 alike.
+std::string format_fixed(double value) {
+    char buffer[32];
+    std::snprintf(buffer, sizeof buffer, "%.1f", value);
+    return buffer;
 }
 
 // One "  label   value" row with aligned labels.
@@ -104,6 +113,13 @@ void print_summary(const pathtracer::cli::Style& style, const pathtracer::Render
               format_duration(timings.render_s) + dot + style.bold(format_count(rays) + " rays")
                   + dot + style.accent(pathtracer::cli::format_count(mrays_per_s * 1e6)
                                        + "rays/s"));
+    const auto per_ray = [rays](std::uint64_t count) {
+        return rays > 0.0 ? static_cast<double>(count) / rays : 0.0;
+    };
+    print_row(style, "work",
+              format_fixed(per_ray(counters.traversal.aabb_tests)) + " box tests/ray" + dot
+                  + format_fixed(per_ray(counters.traversal.primitive_tests))
+                  + " primitive tests/ray");
     print_row(style, "load", format_duration(timings.scene_load_s));
     if (config.accel == pathtracer::Accel::bvh) {
         print_row(style, "bvh", format_duration(timings.bvh_build_s));

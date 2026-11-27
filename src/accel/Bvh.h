@@ -6,6 +6,7 @@
 #include <span>
 #include <vector>
 
+#include "accel/TraversalCounters.h"
 #include "geometry/Aabb.h"
 #include "geometry/Hittable.h"
 
@@ -30,12 +31,6 @@ struct BvhNode {
     [[nodiscard]] bool is_leaf() const noexcept { return count > 0; }
 };
 static_assert(sizeof(BvhNode) == 56, "48 bytes of bounds + two 32-bit indices");
-
-// Work done by traversal, for "tests per ray" statistics.
-struct TraversalCounters {
-    std::uint64_t aabb_tests{0};
-    std::uint64_t primitive_tests{0};
-};
 
 // Traversal uses a fixed-size stack, so the builder refuses deeper trees.
 inline constexpr int bvh_max_depth = 64;

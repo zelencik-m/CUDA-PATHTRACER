@@ -57,6 +57,7 @@ Image render(const Scene& scene, const RenderConfig& config,
 
     if (counters) {
         counters->rays += local_counters.rays;
+        counters->traversal += local_counters.traversal;
     }
     return image;
 }

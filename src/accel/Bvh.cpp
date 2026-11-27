@@ -181,8 +181,8 @@ HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
         }
     }
 
-    counters.aabb_tests += aabb_tests;
-    counters.primitive_tests += primitive_tests;
+    counters += TraversalCounters{.aabb_tests = aabb_tests,
+                                  .primitive_tests = primitive_tests};
     return closest;
 }
 

@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <optional>
 
+#include "accel/TraversalCounters.h"
 #include "rendering/RenderConfig.h"
 
 namespace pathtracer {
@@ -15,6 +16,9 @@ namespace pathtracer {
 struct RenderCounters {
     // Rays passed to Scene::intersect: camera rays plus every bounce ray.
     std::uint64_t rays{0};
+    // Box and primitive tests done for those rays. Counted per ray in
+    // registers by the traversal, so this costs two additions per ray.
+    TraversalCounters traversal;
 };
 
 // Measures elapsed wall-clock time. steady_clock is monotonic: unlike

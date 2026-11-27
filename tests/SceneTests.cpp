@@ -97,6 +97,57 @@ void test_bvh_dispatch() {
     assert(same_hit(scene.intersect(forward_ray, t_min, infinity), new_hit));
 }
 
+// The counting overload returns the same hit and adds (never resets) the
+// work done: box and primitive tests with a BVH, every primitive without.
+void test_traversal_counters() {
+    using pathtracer::Point3;
+    using pathtracer::Ray;
+    using pathtracer::Scene;
+    using pathtracer::Sphere;
+    using pathtracer::TraversalCounters;
+    using pathtracer::Vec3;
+    constexpr double t_min = 0.001;
+    const double infinity = std::numeric_limits<double>::infinity();
+    const Ray forward_ray{Point3{0.0, 0.0, 0.0}, Vec3{0.0, 0.0, -1.0}};
+    const Ray up_ray{Point3{0.0, 0.0, 0.0}, Vec3{0.0, 1.0, 0.0}};
+
+    Scene scene;
+    const auto grey = scene.add_material(
+        pathtracer::Lambertian{pathtracer::Color{0.5, 0.5, 0.5}});
+    scene.add_hittable(Sphere{Point3{0.0, 0.0, -3.0}, 0.5, grey});
+    assert(scene.primitive_count() == 1);
+    scene.add_hittable(Sphere{Point3{2.0, 0.0, -3.0}, 0.5, grey});
+    assert(scene.primitive_count() == 2);
+    scene.add_hittable(pathtracer::TriangleMesh{
+        {Point3{-1.0, -1.0, -5.0}, Point3{1.0, -1.0, -5.0},
+         Point3{1.0, 1.0, -5.0}, Point3{-1.0, 1.0, -5.0}},
+        {{0, 1, 2}, {0, 2, 3}},
+        grey});
+    assert(scene.primitive_count() == 4);
+
+    // Brute force: every primitive, no boxes, accumulated across calls.
+    TraversalCounters brute;
+    assert(same_hit(scene.intersect(forward_ray, t_min, infinity, brute),
+                    scene.intersect(forward_ray, t_min, infinity)));
+    assert(brute.aabb_tests == 0 && brute.primitive_tests == 4);
+    static_cast<void>(scene.intersect(up_ray, t_min, infinity, brute));
+    assert(brute.aabb_tests == 0 && brute.primitive_tests == 8);
+
+    scene.build_bvh(1);
+    TraversalCounters counters;
+    const auto hit = scene.intersect(forward_ray, t_min, infinity, counters);
+    assert(same_hit(hit, scene.intersect_brute_force(forward_ray, t_min, infinity)));
+    assert(hit.hit && hit.t == 2.5);
+    assert(counters.aabb_tests > 1);
+    assert(counters.primitive_tests >= 1 && counters.primitive_tests < 4);
+
+    // A ray that misses the root box: exactly one box test, added on top.
+    const TraversalCounters before = counters;
+    assert(!scene.intersect(up_ray, t_min, infinity, counters).hit);
+    assert(counters.aabb_tests == before.aabb_tests + 1);
+    assert(counters.primitive_tests == before.primitive_tests);
+}
+
 }  // namespace
 
 int main() {
@@ -192,4 +243,5 @@ int main() {
     assert(scene.hittables().size() == 4);
 
     test_bvh_dispatch();
+    test_traversal_counters();
 }

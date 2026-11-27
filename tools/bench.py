@@ -465,6 +465,10 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         "runs": [{k: v for k, v in r.items()} for r in runs],
         "summary": summary,
         "rays": runs[0]["rays"],
+        # Deterministic (fixed seed) like rays, so taken from one run. None in
+        # results recorded before the counters existed.
+        "aabb_tests_per_ray": runs[0]["stats"]["derived"].get("aabb_tests_per_ray"),
+        "primitive_tests_per_ray": runs[0]["stats"]["derived"].get("primitive_tests_per_ray"),
         "image": rel(image_path),
         "image_sha256": hashes[-1],
         "deterministic": deterministic,
@@ -496,19 +500,39 @@ def memory_notes(ma, mb):
     return notes
 
 
+def tests_per_ray(c):
+    """'box / prim' tests per ray, or '-' for results without counters."""
+    box, prim = c.get("aabb_tests_per_ray"), c.get("primitive_tests_per_ray")
+    if box is None or prim is None:
+        return "-"
+    return f"{box:.1f} / {prim:.1f}"
+
+
+def work_notes(ca, cb):
+    """Notes for compare when the intersection work per ray changed."""
+    notes = []
+    for key, label in (("aabb_tests_per_ray", "box tests/ray"),
+                       ("primitive_tests_per_ray", "prim tests/ray")):
+        a, b = ca.get(key), cb.get(key)
+        if a is not None and b is not None and abs(a - b) > 1e-9 * max(a, b, 1.0):
+            notes.append(f"{label} {a:.3g} → {b:.3g}")
+    return notes
+
+
 def print_run_table(cases):
-    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "peak mem",
-              "render allocs", "determ.", "rmse vs ref"]
+    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "tests/ray box / prim",
+              "peak mem", "render allocs", "determ.", "rmse vs ref"]
     rows = []
     for name, c in cases.items():
         s, cor = c["summary"], c["correctness"]
         rows.append([name, f"{s['render_s']['median']:.4f}", f"{s['render_s']['cv']:.1%}",
                      f"{s['total_s']['median']:.4f}", f"{s['mrays_per_s']['median']:.3g}",
+                     tests_per_ray(c),
                      mib(c["memory"]["peak_resident_bytes"]) if c.get("memory") else "-",
                      str(c["memory"]["render_allocations"]) if c.get("memory") else "-",
                      "yes" if c["deterministic"] else yellow("NO"),
                      f"{cor['rmse']:.4f} (lf {cor['rmse_lowfreq']:.4f})" if cor else "-"])
-    table(rows, header, right=(1, 2, 3, 4, 5, 6))
+    table(rows, header, right=(1, 2, 3, 4, 5, 6, 7))
 
 
 def cmd_run(args):
@@ -708,6 +732,7 @@ def cmd_compare(args):
         speed = sa["median"] / sb["median"] if sb["median"] else float("inf")
         mra, mrb = ca["summary"]["mrays_per_s"]["median"], cb["summary"]["mrays_per_s"]["median"]
         notes = "; ".join(([] if ca["rays"] == cb["rays"] else ["ray count changed (sampling change?)"])
+                          + work_notes(ca, cb)
                           + memory_notes(ca.get("memory"), cb.get("memory")))
         v = verdict(sa, sb) if not rough else "rough (quick run)"
         note = image_note(ca, cb)

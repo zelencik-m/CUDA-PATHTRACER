@@ -7,7 +7,9 @@
 #include "materials/Emission.h"
 #include "materials/Lambertian.h"
 #include "materials/Metal.h"
+#include "geometry/TriangleMesh.h"
 #include "rendering/PathIntegrator.h"
+#include "rendering/Renderer.h"
 #include "rendering/Sampler.h"
 #include "scene/Scene.h"
 
@@ -177,6 +179,71 @@ void test_counts_traced_rays() {
     }
 }
 
+// A diffuse ground sphere plus a two-face mesh: three primitives, so brute
+// force and the object count (two) give different numbers.
+Scene counting_scene() {
+    Scene scene;
+    const auto grey = scene.add_material(Lambertian{Color{0.5, 0.5, 0.5}});
+    scene.add_hittable(Sphere{Point3{0, -100.5, -1}, 100.0, grey});
+    scene.add_hittable(TriangleMesh{
+        {Point3{-1, -0.5, -2}, Point3{1, -0.5, -2}, Point3{1, 1, -2}, Point3{-1, 1, -2}},
+        {{0, 1, 2}, {0, 2, 3}},
+        grey});
+    return scene;
+}
+
+void test_counts_traversal_work() {
+    const Ray toward_mesh{Point3{}, Vec3{0, 0, -1}};
+    {
+        // Without a BVH every ray tests every primitive and no boxes.
+        const Scene scene = counting_scene();
+        const PathIntegrator integrator{scene, 1};
+        Sampler sampler{42};
+        RenderCounters counters;
+        static_cast<void>(integrator.trace(toward_mesh, sampler, counters));
+        check(counters.traversal.aabb_tests == 0, "brute force tests no boxes");
+        check(counters.traversal.primitive_tests == 3 * counters.rays,
+              "brute force tests every primitive for every ray");
+    }
+    {
+        // With a BVH (one primitive per leaf) a ray tests boxes and only
+        // the primitives in the leaves it reaches.
+        Scene scene = counting_scene();
+        scene.build_bvh(1);
+        const PathIntegrator integrator{scene, 1};
+        Sampler sampler{42};
+        RenderCounters counters;
+        // Starts above the scene: the camera position itself is inside the
+        // ground sphere's huge box, so a ray from there always enters the root.
+        static_cast<void>(integrator.trace(Ray{Point3{0, 5, 0}, Vec3{0, 1, 0}}, sampler, counters));
+        check(counters.rays == 1, "a ray into the sky is one traced ray");
+        check(counters.traversal.aabb_tests == 1 && counters.traversal.primitive_tests == 0,
+              "a ray that misses the root box costs one box test");
+
+        static_cast<void>(integrator.trace(toward_mesh, sampler, counters));
+        check(counters.traversal.aabb_tests > 1, "a hit must descend below the root");
+        check(counters.traversal.primitive_tests >= 1, "a hit must test a primitive");
+        check(counters.traversal.primitive_tests < 3 * counters.rays,
+              "the BVH must skip some primitives");
+    }
+}
+
+void test_render_reports_traversal_work() {
+    Scene scene = counting_scene();
+    scene.build_bvh();
+    RenderConfig config;
+    config.width = 4;
+    config.height = 4;
+    config.samples_per_pixel = 2;
+    config.max_bounces = 2;
+    RenderCounters counters;
+    static_cast<void>(render(scene, config, {}, &counters));
+    check(counters.rays >= 32, "every sample traces at least the camera ray");
+    check(counters.traversal.aabb_tests >= counters.rays,
+          "every ray tests at least the root box");
+    check(counters.traversal.primitive_tests > 0, "render must report primitive tests");
+}
+
 void test_rejects_invalid_bounce_limit() {
     const Scene scene;
     try {
@@ -201,6 +268,8 @@ int main() {
         test_emission_direct_and_back_face();
         test_scattered_emission_at_bounce_limit();
         test_counts_traced_rays();
+        test_counts_traversal_work();
+        test_render_reports_traversal_work();
         test_rejects_invalid_bounce_limit();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
