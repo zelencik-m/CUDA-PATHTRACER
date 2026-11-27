@@ -139,26 +139,40 @@ HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
     // 1/direction once per ray, reused for every box test.
     const RayInv inv{ray};
 
-    // Explicit stack instead of recursion: no call overhead in the hot loop,
-    // and the same loop works on the GPU. Each pop pushes at most two nodes,
-    // so the stack never holds more entries than the tree is deep.
-    std::uint32_t stack[bvh_max_depth];
-    int size = 0;
-    stack[size++] = 0;
-
     // Counted in locals (registers) and written to memory once per ray.
-    std::uint64_t aabb_tests = 0;
+    std::uint64_t aabb_tests = 1;
     std::uint64_t primitive_tests = 0;
 
-    while (size > 0) {
-        const BvhNode& node = nodes_[stack[--size]];
+    const double t_root = intersect_aabb(nodes_[0].bounds, inv, t_min, t_max);
+    if (t_root == Aabb::infinity) {
+        counters += TraversalCounters{.aabb_tests = aabb_tests, .primitive_tests = 0};
+        return closest;
+    }
 
-        // Tested on pop with the current t_max: a node pushed earlier is
-        // skipped if a closer hit was found since.
-        ++aabb_tests;
-        if (intersect_aabb(node.bounds, inv, t_min, t_max) == Aabb::infinity) {
+    // Each entry remembers where the ray enters the node's box. The box was
+    // hit when the entry was pushed, and since then t_max can only have
+    // shrunk, so re-testing it reduces to t_entry < t_max: one comparison.
+    struct StackEntry {
+        std::uint32_t node;
+        double t_entry;
+    };
+
+    // Explicit stack instead of recursion: no call overhead in the hot loop,
+    // and the same loop works on the GPU. Each visited level leaves at most
+    // one waiting sibling, so the stack never holds more entries than the
+    // tree is deep.
+    StackEntry stack[bvh_max_depth];
+    int size = 0;
+    stack[size++] = {0, t_root};
+
+    while (size > 0) {
+        const StackEntry entry = stack[--size];
+        // Hits are accepted in [t_min, t_max), so a box entered at or beyond
+        // the closest hit cannot contain a closer one.
+        if (entry.t_entry >= t_max) {
             continue;
         }
+        const BvhNode& node = nodes_[entry.node];
 
         if (node.is_leaf()) {
             const std::uint32_t end = node.first_or_left + node.count;
@@ -168,16 +182,40 @@ HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
                 const HitRecord hit = objects[ref.object]->intersect_primitive(
                     ref.index, ray, t_min, t_max);
                 if (hit.hit) {
-                    // Nodes are not visited in distance order, so keep going,
-                    // but reject everything (boxes included) beyond this hit.
+                    // Boxes overlap, so a farther node may still be waiting:
+                    // keep going, but drop everything beyond this hit.
                     closest = hit;
                     t_max = hit.t;
                 }
             }
-        } else {
-            assert(size + 2 <= bvh_max_depth);
-            stack[size++] = node.first_or_left;
-            stack[size++] = node.first_or_left + 1;
+            continue;
+        }
+
+        // Test both children before pushing, so the nearer one can be visited
+        // first: an early near hit shrinks t_max and culls the farther one.
+        const std::uint32_t left = node.first_or_left;
+        const std::uint32_t right = left + 1;
+        const double t_left = intersect_aabb(nodes_[left].bounds, inv, t_min, t_max);
+        const double t_right = intersect_aabb(nodes_[right].bounds, inv, t_min, t_max);
+        aabb_tests += 2;
+
+        const bool hit_left = t_left != Aabb::infinity;
+        const bool hit_right = t_right != Aabb::infinity;
+        assert(size + 2 <= bvh_max_depth);
+        if (hit_left && hit_right) {
+            // Farther first, nearer last: the stack pops the nearer one next.
+            // On a tie the left child goes first, so the order is deterministic.
+            if (t_left <= t_right) {
+                stack[size++] = {right, t_right};
+                stack[size++] = {left, t_left};
+            } else {
+                stack[size++] = {left, t_left};
+                stack[size++] = {right, t_right};
+            }
+        } else if (hit_left) {
+            stack[size++] = {left, t_left};
+        } else if (hit_right) {
+            stack[size++] = {right, t_right};
         }
     }
 

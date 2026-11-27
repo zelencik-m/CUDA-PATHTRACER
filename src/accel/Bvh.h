@@ -48,7 +48,8 @@ public:
     // Closest hit in [t_min, t_max) over all primitives, or hit == false.
     // `objects` must be the same list the BVH was built from. Returns exactly
     // what brute force over the same objects returns, except that among hits
-    // at an identical t a different primitive may win.
+    // at an identical t a different primitive may win. Visits the nearer
+    // child of each node first, so far subtrees are usually culled.
     [[nodiscard]] HitRecord intersect(
         std::span<const std::unique_ptr<Hittable>> objects, const Ray& ray,
         double t_min, double t_max, TraversalCounters& counters) const noexcept;

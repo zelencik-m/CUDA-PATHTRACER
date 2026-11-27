@@ -389,9 +389,8 @@ void test_traversal_cases() {
     bvh.build(spheres, 1);
     const HitRecord near = bvh.intersect(spheres, down_z, t_min, infinity, counters);
     assert(near.hit && near.t == 4.5);
-    // Same from the other side. The tree splits along z, and traversal visits
-    // the high-z subtree first, so this ray finds the far sphere (t = 14.5)
-    // before the near one: only shrinking t_max gives the right answer.
+    // Same from the other side, so whichever fixed child order a traversal
+    // uses, one of the two rays reaches the far sphere's subtree first.
     const Ray up_z{Point3{0.0, 0.0, -10.0}, Vec3{0.0, 0.0, 1.0}};
     const HitRecord near_from_below = bvh.intersect(spheres, up_z, t_min, infinity, counters);
     assert(near_from_below.hit && near_from_below.t == 4.5);
@@ -418,6 +417,34 @@ void test_traversal_cases() {
     assert(exit.hit && exit.t == 0.5 && !exit.front_face);
 }
 
+// Ordered traversal: the nearer child is visited first, so the far leaf is
+// dropped by its entry distance and never tests its primitive. Checked from
+// both directions because a fixed child order passes one of them by luck.
+void test_ordered_traversal() {
+    const Objects spheres = spheres_at({{0, 0, -5}, {0, 0, 5}});
+    Bvh bvh;
+    bvh.build(spheres, 1);
+    assert(bvh.nodes().size() == 3);
+
+    const Ray down_z{Point3{0.0, 0.0, 10.0}, Vec3{0.0, 0.0, -1.0}};
+    const Ray up_z{Point3{0.0, 0.0, -10.0}, Vec3{0.0, 0.0, 1.0}};
+    for (const Ray& ray : {down_z, up_z}) {
+        TraversalCounters counters;
+        const HitRecord hit = bvh.intersect(spheres, ray, t_min, infinity, counters);
+        assert(hit.hit && hit.t == 4.5);
+        // Root box, then both children; only the near leaf is opened.
+        assert(counters.aabb_tests == 3);
+        assert(counters.primitive_tests == 1);
+    }
+
+    // A ray through one child's box only: the missed child is never pushed.
+    TraversalCounters counters;
+    const Ray across{Point3{10.0, 0.0, 5.0}, Vec3{-1.0, 0.0, 0.0}};
+    const HitRecord hit = bvh.intersect(spheres, across, t_min, infinity, counters);
+    assert(hit.hit && hit.t == 9.5);
+    assert(counters.aabb_tests == 3 && counters.primitive_tests == 1);
+}
+
 void test_invalid_leaf_size() {
     bool threw = false;
     try {
@@ -441,5 +468,6 @@ int main() {
     test_deterministic_and_rebuild();
     test_invalid_leaf_size();
     test_traversal_cases();
+    test_ordered_traversal();
     test_traversal_matches_brute_force();
 }
