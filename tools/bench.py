@@ -11,6 +11,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench compare baseline     compare result "baseline" with the newest one
   ./bench compare A B          compare results A and B (labels or file paths)
   ./bench profile [CASE]       show where time goes (default: spheres-small)
+  ./bench scale [CASE ...]     speedup vs thread count, one table per case
   ./bench list                 show cases and saved results
   ./bench reference            render reference images (once, from good code)
 
@@ -40,6 +41,9 @@ RESULTS_DIR = REPO / "benchmarks" / "results"
 OUT_DIR = REPO / "benchmarks" / "out"
 REF_DIR = REPO / "benchmarks" / "references"
 PROFILE_DIR = REPO / "benchmarks" / "profiles"
+# A subdirectory, so compare/list (which glob results/*.json) never pick up
+# scaling files, whose structure is cases x thread counts.
+SCALING_DIR = RESULTS_DIR / "scaling"
 
 NOISY_CV = 0.03  # render-time coefficient of variation above which we warn
 MIN_EFFECT = 0.03  # median change below which compare never claims faster/slower
@@ -408,11 +412,12 @@ def unique_stem(label, git):
     return candidate
 
 
-def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_size=None):
+def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_size=None,
+             display=None):
     name = case["name"]
     image_path = OUT_DIR / run_id / f"{name}.ppm"
     tty = sys.stdout.isatty()
-    label = name.ljust(namew)
+    label = (display or name).ljust(namew)
 
     def progress(text):  # one line, rewritten in place (terminals only)
         if tty:
@@ -793,6 +798,105 @@ def cmd_compare(args):
 
 
 # ----------------------------------------------------------------------------
+# scale
+# ----------------------------------------------------------------------------
+
+def scaling_rows(per_count):
+    """Rows of one case's scaling table. Speedups are relative to 1 thread."""
+    base = per_count[1]
+    render_1 = base["summary"]["render_s"]["median"]
+    process_1 = base["summary"]["process_s"]["median"]
+    rows = []
+    for n, c in per_count.items():
+        s = c["summary"]
+        render, process = s["render_s"]["median"], s["process_s"]["median"]
+        speedup = render_1 / render if render else float("inf")
+        if n == 1:
+            image = "—"
+        elif c["image_sha256"] == base["image_sha256"]:
+            image = "identical"
+        else:
+            image = "DIFFERENT"
+        rows.append({"threads": n, "render": render, "cv": s["render_s"]["cv"],
+                     "speedup": speedup, "efficiency": speedup / n,
+                     "busy": s["cpu_busy"]["median"], "process": process,
+                     "e2e": process_1 / process if process else float("inf"), "image": image})
+    return rows
+
+
+def print_scaling_table(case, per_count, markdown):
+    rows = scaling_rows(per_count)
+    title = f"{case['name']} · {case['width']}×{case['height']} · {case['spp']} spp"
+    if markdown:
+        print(f"\n**{title}**\n")
+        print("| threads | render (s) | cv | speedup | efficiency | busy | process (s) | e2e speedup | image |")
+        print("|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+        for r in rows:
+            print(f"| {r['threads']} | {r['render']:.4f} | {r['cv']:.1%} | {r['speedup']:.2f}× | "
+                  f"{r['efficiency']:.0%} | {r['busy']:.0%} | {r['process']:.4f} | {r['e2e']:.2f}× | "
+                  f"{r['image']} |")
+        return
+    print(f"\n  {bold(title)}")
+    image_cell = {"—": dim("—"), "identical": green("identical"), "DIFFERENT": red("DIFFERENT")}
+    table([[str(r["threads"]), f"{r['render']:.4f}", f"{r['cv']:.1%}", f"{r['speedup']:.2f}×",
+            f"{r['efficiency']:.0%}", f"{r['busy']:.0%}", f"{r['process']:.4f}", f"{r['e2e']:.2f}×",
+            image_cell[r["image"]]] for r in rows],
+          ["threads", "render (s)", "cv", "speedup", "efficiency", "busy", "process (s)",
+           "e2e speedup", "image"], right=(0, 1, 2, 3, 4, 5, 6, 7))
+
+
+def cmd_scale(args):
+    suite = load_suite()
+    cases = select_cases(suite, args.cases or None)
+    if any(n <= 0 for n in args.threads):
+        die("--threads expects positive counts")
+    counts = sorted(set(args.threads) | {1})  # speedups need the 1-thread baseline
+    binary = binary_for(args.preset)
+    print()
+    build(args.preset)
+    git = git_info()
+    env = environment(binary, git)
+    commit = env["git_commit_short"] or "unknown"
+    if git["dirty"]:
+        commit += " " + yellow("dirty")
+    print()
+    for k, v in (("label", bold(args.label)), ("commit", commit), ("cpu", env["cpu_model"] or "unknown"),
+                 ("build", args.preset), ("threads", " ".join(map(str, counts))),
+                 ("runs", f"{args.repeats} timed + {args.warmup} warmup per case and thread count")):
+        print(f"  {dim(f'{k:<8}')}{v}")
+    print()
+    if env["power_source"] == "Battery":
+        warn("running on battery power; the CPU may be throttled")
+
+    stem = unique_stem(args.label, git)
+    results = {}
+    for case in cases:
+        print(f"  {bold(case['name'])}")
+        per_count = {}
+        for n in counts:
+            # One image folder per thread count, so the images can be compared.
+            per_count[n] = run_case(binary, case, f"scaling-{stem}/t{n}", args.repeats, args.warmup,
+                                    namew=11, threads=n, display=threads_text(n))
+        results[case["name"]] = per_count
+        print_scaling_table(case, per_count, args.markdown)
+        if any(r["image"] == "DIFFERENT" for r in scaling_rows(per_count)):
+            warn(f"{case['name']}: image differs between thread counts; that is a bug")
+        print()
+
+    SCALING_DIR.mkdir(parents=True, exist_ok=True)
+    out = SCALING_DIR / f"{stem}.json"
+    out.write_text(json.dumps({
+        "schema_version": 1, "kind": "scaling", "label": args.label, "run_id": stem,
+        "settings": {"threads": counts, "repeats": args.repeats, "warmup": args.warmup,
+                     "preset": args.preset},
+        "environment": env,
+        "cases": {name: {str(n): c for n, c in per.items()} for name, per in results.items()},
+        "tables": {name: scaling_rows(per) for name, per in results.items()},
+    }, indent=2) + "\n")
+    print(f"  {dim('saved')}  {rel(out)}")
+
+
+# ----------------------------------------------------------------------------
 # reference
 # ----------------------------------------------------------------------------
 
@@ -1127,6 +1231,17 @@ def main():
     f.add_argument("--preset", default="release")
     f.add_argument("--multiplier", type=int, metavar="N", help="spp multiplier (default: from suite.json)")
     f.set_defaults(func=cmd_reference)
+
+    sc = sub.add_parser("scale", help="speedup vs thread count, one table per case")
+    sc.add_argument("cases", nargs="*", metavar="CASE", help="cases to measure (default: all)")
+    sc.add_argument("--threads", type=int, nargs="+", default=[1, 2, 4, 6, 8, 9, 10], metavar="N",
+                    help="thread counts (default: 1 2 4 6 8 9 10; 1 is always added)")
+    sc.add_argument("--repeats", type=int, default=5, metavar="N", help="timed runs per point (default: 5)")
+    sc.add_argument("--warmup", type=int, default=1, metavar="N", help="untimed runs first (default: 1)")
+    sc.add_argument("--label", default="scale", help="name for the result file (default: scale)")
+    sc.add_argument("--preset", default="release", help="CMake preset to build (default: release)")
+    sc.add_argument("--markdown", action="store_true", help="print tables as Markdown for notes")
+    sc.set_defaults(func=cmd_scale)
 
     pr = sub.add_parser("profile", help="profile one case")
     pr.add_argument("case", nargs="?", default="spheres-small",

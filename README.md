@@ -238,6 +238,12 @@ image against a reference:
 `./bench run` uses all cores. Pass `--threads 1` for single-threaded
 experiments; `./bench profile` is single-threaded unless given `--threads N`.
 
+`./bench scale [CASE ...]` measures speedup against thread count (default
+1 2 4 6 8 9 10). It prints one table per case with speedup, efficiency
+(speedup / threads), `cpu_busy`, end-to-end speedup, and whether each image is
+identical to the 1-thread image. Results go to `benchmarks/results/scaling/`;
+`--markdown` prints tables for experiment notes.
+
 The `mesh-bunny` case needs `assets/bunny.obj`, which is not in Git (13.7 MB):
 a Stanford bunny OBJ with 144,046 triangles, placed twice in
 `scenes/bench_bunny.json`. The benchmark hashes every input file, so results
