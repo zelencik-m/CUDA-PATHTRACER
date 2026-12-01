@@ -1,5 +1,6 @@
 #include "rendering/Renderer.h"
 
+#include <cstdint>
 #include <stdexcept>
 
 #include "rendering/Camera.h"
@@ -18,7 +19,6 @@ Image render(const Scene& scene, const RenderConfig& config,
         throw std::invalid_argument("samples_per_pixel must be positive");
     }
 
-    Sampler sampler{config.seed};
     const PathIntegrator integrator{scene, config.max_bounces};
     RenderCounters local_counters;
 
@@ -29,8 +29,15 @@ Image render(const Scene& scene, const RenderConfig& config,
     for (int y = 0; y < config.height; ++y) {
         for (int x = 0; x < config.width; ++x) {
             Color accumulated{0.0, 0.0, 0.0};
+            const std::uint32_t pixel_index =
+                static_cast<std::uint32_t>(y) * static_cast<std::uint32_t>(config.width)
+                + static_cast<std::uint32_t>(x);
 
             for (int sample = 0; sample < config.samples_per_pixel; ++sample) {
+                // One sequence per camera sample: the result does not depend
+                // on the order in which pixels are rendered.
+                Sampler sampler = Sampler::for_sample(
+                    config.seed, pixel_index, static_cast<std::uint32_t>(sample));
                 double offset_x = 0.0;
                 double offset_y = 0.0;
 

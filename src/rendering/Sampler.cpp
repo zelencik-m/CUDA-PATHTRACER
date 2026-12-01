@@ -5,6 +5,13 @@
 
 namespace pathtracer {
 
+Sampler Sampler::for_sample(
+    std::uint32_t seed, std::uint32_t pixel_index, std::uint32_t sample_index) noexcept {
+    // Unique per (pixel, sample). Widen before shifting: a 32-bit << 32 is undefined.
+    const std::uint64_t key = (std::uint64_t{pixel_index} << 32u) | sample_index;
+    return Sampler{mix64(key ^ mix64(seed))};
+}
+
 Vec3 Sampler::sample_cosine_hemisphere(const Vec3& normal) {
     const double u1 = next_1d();
     const double u2 = next_1d();
