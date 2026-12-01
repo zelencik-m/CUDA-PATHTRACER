@@ -12,6 +12,9 @@ enum class Accel { none, bvh };
 
 [[nodiscard]] const char* to_string(Accel accel) noexcept;
 
+// Hardware threads (all cores), or 1 if the OS does not report them.
+[[nodiscard]] int default_thread_count() noexcept;
+
 struct RenderConfig {
     int width{400};
     int height{225};
@@ -25,6 +28,11 @@ struct RenderConfig {
     std::uint32_t seed{42};
     Accel accel{Accel::bvh};
     std::uint32_t bvh_max_leaf_size{4};
+    // Pixels per tile side; the image does not depend on it.
+    int tile_size{16};
+    // Worker threads; the image does not depend on it. Library callers and tests
+    // stay single-threaded unless they ask; the CLI default is default_thread_count().
+    int threads{1};
 };
 
 struct ParsedArguments {

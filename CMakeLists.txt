@@ -3,6 +3,8 @@ cmake_minimum_required(VERSION 3.20)
 project(cuda_pathtracer VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(Boost 1.75 CONFIG REQUIRED COMPONENTS json)
+# std::async needs -pthread on Linux; on macOS threads are part of libc.
+find_package(Threads REQUIRED)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,7 +35,7 @@ target_include_directories(pathtracer_core
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
-target_link_libraries(pathtracer_core PUBLIC Boost::json)
+target_link_libraries(pathtracer_core PUBLIC Boost::json Threads::Threads)
 target_compile_definitions(pathtracer_core PRIVATE
     PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"
     # Recorded in --stats-json output so benchmark results describe their build.
@@ -90,6 +92,9 @@ if(BUILD_TESTING)
     add_executable(sampler_tests tests/SamplerTests.cpp)
     target_link_libraries(sampler_tests PRIVATE pathtracer_core)
     add_test(NAME sampler_tests COMMAND sampler_tests)
+    add_executable(renderer_tests tests/RendererTests.cpp)
+    target_link_libraries(renderer_tests PRIVATE pathtracer_core)
+    add_test(NAME renderer_tests COMMAND renderer_tests)
     add_executable(image_tests tests/ImageTests.cpp)
     target_link_libraries(image_tests PRIVATE pathtracer_core)
     add_test(NAME image_tests COMMAND image_tests)

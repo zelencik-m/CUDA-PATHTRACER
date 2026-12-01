@@ -80,16 +80,17 @@ void test_render_viewpoints() {
     RenderConfig config;
     config.width = config.height = 1;
     config.samples_per_pixel = 1;
-    int expected_completed_rows = 0;
+    int first_completed = -1;
+    int last_completed = -1;
     const Image default_view = render(
         scene, config,
-        [&expected_completed_rows](int completed_rows, int total_rows) {
-            check(total_rows == 1, "progress reports total rows");
-            check(completed_rows == expected_completed_rows,
-                  "progress reports rows in order");
-            ++expected_completed_rows;
+        [&first_completed, &last_completed](int completed_tiles, int total_tiles) {
+            check(total_tiles == 1, "progress reports total tiles");
+            check(completed_tiles >= last_completed, "progress never goes backwards");
+            if (first_completed < 0) first_completed = completed_tiles;
+            last_completed = completed_tiles;
         });
-    check(expected_completed_rows == 2,
+    check(first_completed == 0 && last_completed == 1,
           "progress reports the initial and completed states");
     check(near(default_view.pixel(0, 0), albedo), "default view hits sphere");
     config.camera_position = Point3{3, 0, -3};

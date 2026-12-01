@@ -17,6 +17,12 @@ struct RenderCounters {
     // Rays passed to Scene::intersect: camera rays plus every bounce ray.
     std::uint64_t rays{0};
     TraversalCounters traversal;
+
+    RenderCounters& operator+=(const RenderCounters& other) noexcept {
+        rays += other.rays;
+        traversal += other.traversal;
+        return *this;
+    }
 };
 
 // Measures elapsed wall-clock time. steady_clock is monotonic: unlike
@@ -42,6 +48,9 @@ struct PhaseTimings {
     double scene_load_s{0.0};
     double bvh_build_s{0.0};
     double render_s{0.0};
+    // CPU time summed over all threads while rendering. Divided by
+    // render_s * threads it gives the fraction of time the workers were busy.
+    double render_cpu_s{0.0};
     double output_s{0.0};
     double total_s{0.0};
 };
@@ -82,6 +91,10 @@ struct RunStats {
 
 // Writes one machine-readable JSON object describing a run. The schema is
 // consumed by tools/bench.py; bump schema_version when changing field meaning.
+// render_cpu_s / (render_s * threads): ~1 means every worker ran the whole
+// time; clearly lower means workers waited. 0 if unknown.
+[[nodiscard]] double cpu_busy_fraction(const PhaseTimings& timings, int threads) noexcept;
+
 void write_stats_json(const std::filesystem::path& path, const RunStats& stats);
 
 }  // namespace pathtracer

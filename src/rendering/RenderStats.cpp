@@ -17,7 +17,7 @@
 namespace pathtracer {
 namespace {
 
-constexpr int stats_schema_version = 2;
+constexpr int stats_schema_version = 3;
 
 double per_second(double count, double seconds) {
     return seconds > 0.0 ? count / seconds : 0.0;
@@ -35,6 +35,11 @@ const char* build_type() noexcept {
     return PATHTRACER_BUILD_TYPE;
 }
 
+double cpu_busy_fraction(const PhaseTimings& timings, int threads) noexcept {
+    const double available = timings.render_s * static_cast<double>(threads);
+    return available > 0.0 ? timings.render_cpu_s / available : 0.0;
+}
+
 void write_stats_json(const std::filesystem::path& path, const RunStats& stats) {
     const RenderConfig& config = stats.config;
     const auto samples = static_cast<std::uint64_t>(config.width)
@@ -43,7 +48,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
 
     boost::json::object root;
     root["schema_version"] = stats_schema_version;
-    root["backend"] = "cpu-st";
+    root["backend"] = "cpu";
     root["build"] = {
         {"type", PATHTRACER_BUILD_TYPE},
         {"compiler", PATHTRACER_COMPILER},
@@ -56,6 +61,8 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"max_bounces", config.max_bounces},
         {"seed", config.seed},
         {"accel", to_string(config.accel)},
+        {"threads", config.threads},
+        {"tile_size", config.tile_size},
         {"output", config.output_path.string()},
     };
     root["scene"] = {
@@ -77,6 +84,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"scene_load", stats.timings.scene_load_s},
         {"bvh_build", stats.timings.bvh_build_s},
         {"render", stats.timings.render_s},
+        {"render_cpu", stats.timings.render_cpu_s},
         {"output", stats.timings.output_s},
         {"total", stats.timings.total_s},
     };
@@ -102,6 +110,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
          ratio(stats.counters.traversal.aabb_tests, stats.counters.rays)},
         {"primitive_tests_per_ray",
          ratio(stats.counters.traversal.primitive_tests, stats.counters.rays)},
+        {"cpu_busy", cpu_busy_fraction(stats.timings, config.threads)},
     };
 
     std::ofstream output(path);
