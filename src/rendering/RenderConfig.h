@@ -25,6 +25,8 @@ struct RenderConfig {
     std::uint32_t seed{42};
     Accel accel{Accel::bvh};
     std::uint32_t bvh_max_leaf_size{4};
+    // Pixels per tile side; the image does not depend on it.
+    int tile_size{16};
 };
 
 struct ParsedArguments {

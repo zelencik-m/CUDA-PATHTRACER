@@ -190,8 +190,8 @@ int main(int argc, char* argv[]) {
         pathtracer::cli::ProgressBar progress;
         pathtracer::RenderProgressCallback progress_callback;
         if (!arguments.quiet) {
-            progress_callback = [&progress](int completed_rows, int total_rows) {
-                progress.update(completed_rows, total_rows);
+            progress_callback = [&progress](int completed_tiles, int total_tiles) {
+                progress.update(completed_tiles, total_tiles);
             };
         }
 
