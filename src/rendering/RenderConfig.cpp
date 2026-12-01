@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace pathtracer {
 namespace {
@@ -40,6 +41,11 @@ const char* to_string(Accel accel) noexcept {
     return "unknown";
 }
 
+int default_thread_count() noexcept {
+    const unsigned count = std::thread::hardware_concurrency();  // 0 means unknown
+    return count > 0 ? static_cast<int>(count) : 1;
+}
+
 std::uint32_t parse_seed(std::string_view value) {
     std::uint32_t result{};
     const auto [end, error] =
@@ -55,6 +61,8 @@ std::uint32_t parse_seed(std::string_view value) {
 
 ParsedArguments parse_arguments(int argc, char* argv[]) {
     ParsedArguments arguments;
+    // The CLI uses every core by default; the image does not depend on it.
+    arguments.config.threads = default_thread_count();
 #ifdef PATHTRACER_DEFAULT_SCENE
     arguments.scene_path = PATHTRACER_DEFAULT_SCENE;
 #else
@@ -111,6 +119,12 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
                 throw std::invalid_argument(
                     "--accel expects 'none' or 'bvh', got '" + std::string(value) + "'");
             }
+        } else if (option == "--threads" || option == "-j") {
+            arguments.config.threads = parse_positive_integer(
+                require_value(index, argc, argv, option), option);
+        } else if (option == "--tile-size") {
+            arguments.config.tile_size = parse_positive_integer(
+                require_value(index, argc, argv, option), option);
         } else if (option == "--bvh-leaf-size") {
             arguments.config.bvh_max_leaf_size = static_cast<std::uint32_t>(
                 parse_positive_integer(require_value(index, argc, argv, option), option));
@@ -140,6 +154,10 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "      --seed <n>                  Random seed, 0-4294967295 (default: 42)\n"
         << "      --accel <none|bvh>          Brute force or BVH intersection (default: bvh)\n"
         << "      --bvh-leaf-size <n>         Max primitives per BVH leaf (default: 4)\n"
+        << "  -j, --threads <n>               Worker threads (default: all cores, here "
+        << default_thread_count() << ")\n"
+        << "      --tile-size <pixels>        Tile edge length (default: 16)\n"
+        << "                                  The image does not depend on threads or tile size.\n"
         << "\n"
         << "Benchmarking:\n"
         << "      --stats-json <path>         Write timings and counters as JSON\n"

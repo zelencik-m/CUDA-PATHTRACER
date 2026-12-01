@@ -19,4 +19,9 @@ struct AllocationCounts {
 // once, in bytes, as reported by the OS (getrusage). 0 if unavailable.
 [[nodiscard]] std::uint64_t peak_resident_bytes() noexcept;
 
+// CPU time this process has used so far, summed over all threads (user +
+// system), in seconds, as reported by the OS (getrusage). 0 if unavailable.
+// Take the difference of two calls to measure one phase.
+[[nodiscard]] double process_cpu_seconds() noexcept;
+
 }  // namespace pathtracer::cli

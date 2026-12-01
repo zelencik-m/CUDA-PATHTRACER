@@ -6,6 +6,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench test                 build Debug and run the unit tests
   ./bench run [LABEL]          benchmark all cases (5 repeats), save a result
   ./bench run LABEL --quick    faster, rougher run (2 repeats, no warmup)
+  ./bench run LABEL --threads 1   single-threaded (default: all cores)
   ./bench compare              compare the two newest results
   ./bench compare baseline     compare result "baseline" with the newest one
   ./bench compare A B          compare results A and B (labels or file paths)
@@ -13,8 +14,8 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench list                 show cases and saved results
   ./bench reference            render reference images (once, from good code)
 
-Advanced flags: run --cases A B --repeats N --warmup N --binary PATH --no-build;
-compare --metric render_s|total_s|process_s|bvh_build_s; profile --spp N --top N --report FILE --tool ...
+Advanced flags: run --cases A B --repeats N --warmup N --threads N --tile-size N --binary PATH --no-build;
+compare --metric render_s|total_s|process_s|bvh_build_s; profile --spp N --threads N --top N --report FILE --tool ...
 """
 
 import argparse
@@ -43,7 +44,8 @@ PROFILE_DIR = REPO / "benchmarks" / "profiles"
 NOISY_CV = 0.03  # render-time coefficient of variation above which we warn
 MIN_EFFECT = 0.03  # median change below which compare never claims faster/slower
 CHECK_RATIO = 1.10  # rmse may grow by at most 10% before compare flags it
-SUMMARY_KEYS = ["scene_load_s", "bvh_build_s", "render_s", "output_s", "total_s", "process_s", "mrays_per_s"]
+SUMMARY_KEYS = ["scene_load_s", "bvh_build_s", "render_s", "render_cpu_s", "output_s", "total_s",
+                "process_s", "mrays_per_s", "cpu_busy"]
 
 
 # ----------------------------------------------------------------------------
@@ -246,22 +248,30 @@ def binary_for(preset):
     return REPO / "build" / preset / "pathtracer"
 
 
-def case_args(case, spp=None):
+def case_args(case, spp=None, threads=None, tile_size=None):
     # Repo-relative paths (the renderer runs with cwd=REPO) keep machine-specific
     # absolute paths out of the committed result files.
-    return ["--scene", case["scene"],
+    args = ["--scene", case["scene"],
             "--width", str(case["width"]), "--height", str(case["height"]),
             "--samples-per-pixel", str(spp if spp is not None else case["spp"]),
             "--max-bounces", str(case["max_bounces"]), "--seed", str(case["seed"])]
+    # None means the renderer's default (all cores, 16 px tiles). Threads and
+    # tile size change how fast, never what is rendered, so they are not part of
+    # workload_hash: comparing 1 thread with 10 is the speedup we want to see.
+    if threads is not None:
+        args += ["--threads", str(threads)]
+    if tile_size is not None:
+        args += ["--tile-size", str(tile_size)]
+    return args
 
 
-def render_once(binary, case, image_path, spp=None):
+def render_once(binary, case, image_path, spp=None, threads=None, tile_size=None):
     """Run the renderer once. Returns (stats_dict, process_seconds).
     process_s is measured outside the process, so it includes start-up."""
     image_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         stats_path = Path(tmp) / "stats.json"
-        cmd = [str(binary)] + case_args(case, spp) + [
+        cmd = [str(binary)] + case_args(case, spp, threads, tile_size) + [
             "--quiet", "--stats-json", str(stats_path), "-o", rel(image_path)]
         t0 = time.perf_counter()
         r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
@@ -398,7 +408,7 @@ def unique_stem(label, git):
     return candidate
 
 
-def run_case(binary, case, run_id, repeats, warmup, namew=0):
+def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_size=None):
     name = case["name"]
     image_path = OUT_DIR / run_id / f"{name}.ppm"
     tty = sys.stdout.isatty()
@@ -412,18 +422,20 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
     # ramp-up; discarding them makes the timed runs representative.
     for i in range(warmup):
         progress(f"warmup {i + 1}/{warmup}")
-        render_once(binary, case, image_path)
+        render_once(binary, case, image_path, threads=threads, tile_size=tile_size)
 
     runs, hashes = [], []
     for i in range(repeats):
         progress(f"run {i + 1}/{repeats}")
-        stats, process_s = render_once(binary, case, image_path)
+        stats, process_s = render_once(binary, case, image_path, threads=threads, tile_size=tile_size)
         t = stats["timings_s"]
         runs.append({"scene_load_s": t["scene_load"],
                      "bvh_build_s": t.get("bvh_build", 0.0), "render_s": t["render"],
+                     "render_cpu_s": t.get("render_cpu", 0.0),
                      "output_s": t["output"], "total_s": t["total"],
                      "process_s": process_s,
                      "mrays_per_s": stats["derived"]["mrays_per_s"],
+                     "cpu_busy": stats["derived"].get("cpu_busy", 0.0),
                      "rays": stats["counters"]["rays"], "stats": stats})
         hashes.append(sha256_file(image_path))
         progress(f"run {i + 1}/{repeats}  {t['render']:.2f} s")
@@ -433,7 +445,7 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
     deterministic = len(set(hashes)) == 1
     s = summary
     parts = [f"{s['render_s']['median']:.3f} s", f"±{s['render_s']['cv']:.1%}",
-             f"{s['mrays_per_s']['median']:.3g} Mrays/s"]
+             f"{s['mrays_per_s']['median']:.3g} Mrays/s", f"{s['cpu_busy']['median']:.0%} busy"]
     mem = runs[-1]["stats"].get("memory")
     if mem:
         parts.append(dim(mib(mem["peak_resident_bytes"])))
@@ -458,9 +470,13 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0):
         warn(f"{name}: noisy measurement (render cv {summary['render_s']['cv']:.1%} > {NOISY_CV:.0%})")
 
     build_info = runs[0]["stats"].get("build", {})
+    config = runs[0]["stats"].get("config", {})
     return {
         "definition": case,
         "workload_hash": workload_hash(case),
+        # What actually ran (the renderer's default when not given).
+        "threads": config.get("threads", 1),
+        "tile_size": config.get("tile_size"),
         "runs": [{k: v for k, v in r.items()} for r in runs],
         "summary": summary,
         "rays": runs[0]["rays"],
@@ -515,19 +531,20 @@ def work_notes(ca, cb):
 
 
 def print_run_table(cases):
-    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "tests/ray box / prim",
+    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "busy", "tests/ray box / prim",
               "peak mem", "render allocs", "determ.", "rmse vs ref"]
     rows = []
     for name, c in cases.items():
         s, cor = c["summary"], c["correctness"]
         rows.append([name, f"{s['render_s']['median']:.4f}", f"{s['render_s']['cv']:.1%}",
                      f"{s['total_s']['median']:.4f}", f"{s['mrays_per_s']['median']:.3g}",
+                     f"{s['cpu_busy']['median']:.0%}" if "cpu_busy" in s else "-",
                      tests_per_ray(c),
                      mib(c["memory"]["peak_resident_bytes"]) if c.get("memory") else "-",
                      str(c["memory"]["render_allocations"]) if c.get("memory") else "-",
                      "yes" if c["deterministic"] else yellow("NO"),
                      f"{cor['rmse']:.4f} (lf {cor['rmse_lowfreq']:.4f})" if cor else "-"])
-    table(rows, header, right=(1, 2, 3, 4, 5, 6, 7))
+    table(rows, header, right=(1, 2, 3, 4, 5, 6, 7, 8))
 
 
 def cmd_run(args):
@@ -548,10 +565,12 @@ def cmd_run(args):
     if git["dirty"]:
         commit += " " + yellow("dirty")
     print()
+    threads_text = str(args.threads) if args.threads else "renderer default (all cores)"
+    tile_text = str(args.tile_size) if args.tile_size else "renderer default (16)"
     for k, v in (("label", bold(args.label)), ("commit", commit), ("cpu", env["cpu_model"] or "unknown"),
-                 ("build", args.preset),
+                 ("build", args.preset), ("threads", f"{threads_text} {dim('·')} tile {tile_text}"),
                  ("runs", f"{args.repeats} timed + {args.warmup} warmup per case")):
-        print(f"  {dim(f'{k:<7}')}{v}")
+        print(f"  {dim(f'{k:<8}')}{v}")
     print()
     if env["power_source"] == "Battery":
         warn("running on battery power; the CPU may be throttled")
@@ -561,7 +580,8 @@ def cmd_run(args):
     namew = max(len(c["name"]) for c in cases)
     results = {}
     for case in cases:
-        results[case["name"]] = run_case(binary, case, run_id, args.repeats, args.warmup, namew)
+        results[case["name"]] = run_case(binary, case, run_id, args.repeats, args.warmup, namew,
+                                         threads=args.threads, tile_size=args.tile_size)
     for name, c in results.items():
         if c["build_type"] != "Release":
             warn(f"{name}: build type is {c['build_type']!r}, not 'Release'; timings are not representative")
@@ -572,6 +592,7 @@ def cmd_run(args):
     out.write_text(json.dumps({
         "schema_version": 1, "label": args.label, "run_id": run_id,
         "settings": {"repeats": args.repeats, "warmup": args.warmup, "preset": args.preset,
+                     "threads": args.threads, "tile_size": args.tile_size,
                      "binary": rel(binary), "built": not args.no_build,
                      "suite_description": suite.get("description")},
         "environment": env, "cases": results}, indent=2) + "\n")
@@ -663,6 +684,17 @@ def image_cell(note):
     return green(note) if note == "identical" else note
 
 
+def result_threads(R):
+    """Thread count a result ran with. Results from before --threads existed
+    have no such field and were single-threaded."""
+    counts = {c.get("threads", 1) for c in R["cases"].values()}
+    return counts.pop() if len(counts) == 1 else "mixed"
+
+
+def threads_text(n):
+    return f"{n} thread" + ("" if n == 1 else "s")
+
+
 def cmd_compare(args):
     files = result_files()
     if args.a is None:  # no arguments: the two newest results
@@ -684,29 +716,33 @@ def cmd_compare(args):
     ea, eb = A["environment"], B["environment"]
     same_cpu = ea.get("cpu_model") == eb.get("cpu_model")
     cpu = f"{ea.get('cpu_model')}" + ("" if same_cpu else f" vs {eb.get('cpu_model')}")
+    ta, tb = result_threads(A), result_threads(B)
     if md:
         print(f"<!-- {rel(path_a)} vs {rel(path_b)} -->")
         print(f"**A (before):** `{A['label']}` commit {ea.get('git_commit_short')}"
-              f"{' (dirty)' if ea.get('git_dirty') else ''}, {ea.get('date')}  ")
+              f"{' (dirty)' if ea.get('git_dirty') else ''}, {ea.get('date')}, {threads_text(ta)}  ")
         print(f"**B (after):** `{B['label']}` commit {eb.get('git_commit_short')}"
-              f"{' (dirty)' if eb.get('git_dirty') else ''}, {eb.get('date')}  ")
+              f"{' (dirty)' if eb.get('git_dirty') else ''}, {eb.get('date')}, {threads_text(tb)}  ")
         print(f"**CPU:** {cpu}  ")
         print(f"**Metric:** `{args.metric}` (median of repeated runs)\n")
     else:
-        def side(tag, word, R, e):
+        def side(tag, word, R, e, threads):
             dirty = " " + yellow("dirty") if e.get("git_dirty") else ""
             date = (e.get("date") or "")[:16].replace("T", " ")
             print(f"  {dim(f'{tag} {word:<6}')} {bold(R['label'])}  {dim('·')}  "
-                  f"{e.get('git_commit_short')}{dirty}  {dim('·')}  {date}")
+                  f"{e.get('git_commit_short')}{dirty}  {dim('·')}  {date}  {dim('·')}  "
+                  f"{bold(threads_text(threads))}")
         print()
         print(f"  {bold(cyan('compare'))}  {args.metric} {dim('· median of repeated runs')}")
         print()
-        side("A", "before", A, ea)
-        side("B", "after", B, eb)
+        side("A", "before", A, ea, ta)
+        side("B", "after", B, eb, tb)
         print(f"  {dim('cpu     ')} {cpu}")
         print()
     if not same_cpu:
         warn("CPU differs between A and B; timings are not comparable")
+    if ta != tb:
+        print(dim(f"  threads differ (A {ta}, B {tb}): the speedup includes parallelism\n"))
     if ea.get("cmake") != eb.get("cmake"):
         warn(f"CMake build flags differ between A and B:\n  A: {ea.get('cmake')}\n  B: {eb.get('cmake')}")
 
@@ -968,7 +1004,9 @@ def cmd_profile(args):
     binary = binary_for("profile")
     PROFILE_DIR.mkdir(parents=True, exist_ok=True)
     spp = args.spp if args.spp is not None else case["spp"]
-    cmd = [str(binary)] + case_args(case, spp) + [
+    # One thread by default: comparable with earlier profiles, and the call tree
+    # stays under main (helper threads' stacks start in their own entry point).
+    cmd = [str(binary)] + case_args(case, spp, threads=args.threads) + [
         "--quiet", "-o", rel(PROFILE_DIR / f"{case['name']}.ppm")]
     stem = f"{case['name']}-{git_info()['commit_short']}-{datetime.datetime.now():%H%M%S}"
 
@@ -1069,6 +1107,9 @@ def main():
     r.add_argument("--preset", default="release", help="CMake preset to build (default: release)")
     r.add_argument("--binary", help="benchmark this binary instead of build/<preset>/pathtracer")
     r.add_argument("--no-build", action="store_true", help="use the existing binary without rebuilding")
+    r.add_argument("--threads", type=int, metavar="N",
+                   help="worker threads (default: renderer default, all cores); use 1 for single-thread experiments")
+    r.add_argument("--tile-size", type=int, metavar="N", help="tile edge in pixels (default: renderer default, 16)")
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="compare two result files (--markdown for notes)")
@@ -1091,6 +1132,8 @@ def main():
     pr.add_argument("case", nargs="?", default="spheres-small",
                     help="case to profile (default: spheres-small)")
     pr.add_argument("--spp", type=int, metavar="N", help="override samples per pixel (longer run = more samples)")
+    pr.add_argument("--threads", type=int, default=1, metavar="N",
+                    help="worker threads (default: 1, so the call tree stays under main)")
     pr.add_argument("--no-open", action="store_true", help="do not open the Instruments trace")
     pr.add_argument("--top", type=int, default=12, metavar="N", help="rows per table (default: 12)")
     pr.add_argument("--report", metavar="FILE",

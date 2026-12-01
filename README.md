@@ -37,6 +37,16 @@ Renderer options can be passed through the script:
   --max-bounces 10 --output image.ppm
 ```
 
+The renderer uses all CPU cores by default. It splits the image into tiles
+(16×16 pixels by default) that the worker threads take one at a time. Every
+camera sample has its own random sequence, so the image is bit-identical for
+any `--threads` and `--tile-size`; they change only the speed:
+
+```sh
+./run.sh --threads 1          # single-threaded
+./run.sh --threads 4 --tile-size 32
+```
+
 Scenes are loaded from JSON. The default scene is `scenes/default.json`; choose
 another file with `--scene`:
 
@@ -206,7 +216,10 @@ The renderer can report its own timings and work counters:
 ```
 
 `stats.json` holds the time spent in scene loading, rendering and image output,
-the number of rays traced, and the resulting Mrays/s.
+the number of rays traced, and the resulting Mrays/s. It also records the
+thread count and the CPU time used while rendering; `cpu_busy` =
+CPU time / (render time × threads) shows how much of the time the workers were
+actually running.
 
 `./bench` runs the fixed workloads in `benchmarks/suite.json` several times. It
 records the statistics and the machine/build environment, and checks each
@@ -221,6 +234,9 @@ image against a reference:
 ./bench profile            # where the time goes (Instruments/sample/perf)
 ./bench list               # saved results and their labels
 ```
+
+`./bench run` uses all cores. Pass `--threads 1` for single-threaded
+experiments; `./bench profile` is single-threaded unless given `--threads N`.
 
 The `mesh-bunny` case needs `assets/bunny.obj`, which is not in Git (13.7 MB):
 a Stanford bunny OBJ with 144,046 triangles, placed twice in

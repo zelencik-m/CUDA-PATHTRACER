@@ -93,6 +93,12 @@ void print_header(const pathtracer::cli::Style& style,
                   + std::to_string(config.samples_per_pixel) + " spp" + dot + "max "
                   + std::to_string(config.max_bounces) + " bounces" + dot + "seed "
                   + std::to_string(config.seed));
+    const std::size_t tile_count =
+        pathtracer::make_tiles(config.width, config.height, config.tile_size).size();
+    print_row(style, "threads",
+              std::to_string(config.threads) + dot + std::to_string(config.tile_size) + "×"
+                  + std::to_string(config.tile_size) + " tiles ("
+                  + format_count(static_cast<double>(tile_count)) + ")");
     std::cout << '\n' << std::flush;
 }
 
@@ -111,6 +117,11 @@ void print_summary(const pathtracer::cli::Style& style, const pathtracer::Render
               format_duration(timings.render_s) + dot + style.bold(format_count(rays) + " rays")
                   + dot + style.accent(pathtracer::cli::format_count(mrays_per_s * 1e6)
                                        + "rays/s"));
+    print_row(style, "cpu",
+              format_duration(timings.render_cpu_s) + dot
+                  + std::to_string(static_cast<int>(
+                      pathtracer::cpu_busy_fraction(timings, config.threads) * 100.0 + 0.5))
+                  + "% busy" + style.dim(" (" + std::to_string(config.threads) + " threads)"));
     const auto per_ray = [rays](std::uint64_t count) {
         return rays > 0.0 ? static_cast<double>(count) / rays : 0.0;
     };
@@ -197,10 +208,13 @@ int main(int argc, char* argv[]) {
 
         pathtracer::RenderCounters counters;
         const auto before_render = pathtracer::cli::allocation_counts();
+        // getrusage totals cover the whole process, so take the difference.
+        const double cpu_before_render = pathtracer::cli::process_cpu_seconds();
         const pathtracer::Stopwatch render_timer;
         pathtracer::Image image =
             pathtracer::render(loaded.scene, config, progress_callback, &counters);
         timings.render_s = render_timer.elapsed_seconds();
+        timings.render_cpu_s = pathtracer::cli::process_cpu_seconds() - cpu_before_render;
         const auto after_render = pathtracer::cli::allocation_counts();
         memory.render_allocations = after_render.count - before_render.count;
         memory.render_allocated_bytes = after_render.bytes - before_render.bytes;
