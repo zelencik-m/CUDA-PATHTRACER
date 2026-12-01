@@ -24,7 +24,9 @@ struct Tile {
 
 using RenderProgressCallback = std::function<void(int completed_tiles, int total_tiles)>;
 
-// When counters is non-null, the work performed is added to it.
+// Renders with config.threads workers. The image and the counters do not depend
+// on config.threads or config.tile_size. progress_callback is only called on the
+// calling thread. When counters is non-null, the work performed is added to it.
 [[nodiscard]] Image render(
     const Scene& scene, const RenderConfig& config,
     const RenderProgressCallback& progress_callback = {},

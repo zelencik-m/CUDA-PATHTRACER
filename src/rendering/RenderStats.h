@@ -17,6 +17,12 @@ struct RenderCounters {
     // Rays passed to Scene::intersect: camera rays plus every bounce ray.
     std::uint64_t rays{0};
     TraversalCounters traversal;
+
+    RenderCounters& operator+=(const RenderCounters& other) noexcept {
+        rays += other.rays;
+        traversal += other.traversal;
+        return *this;
+    }
 };
 
 // Measures elapsed wall-clock time. steady_clock is monotonic: unlike

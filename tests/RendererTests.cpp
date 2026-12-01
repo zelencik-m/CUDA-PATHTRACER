@@ -1,11 +1,16 @@
 #include <cstddef>
 #include <iostream>
 #include <stdexcept>
+#include <thread>
+#include <utility>
 #include <vector>
 
 #include "geometry/Sphere.h"
 #include "geometry/TriangleMesh.h"
+#include "materials/Dielectric.h"
+#include "materials/Emission.h"
 #include "materials/Lambertian.h"
+#include "materials/Metal.h"
 #include "rendering/Renderer.h"
 #include "scene/Scene.h"
 
@@ -69,6 +74,21 @@ void test_rejects_invalid_tile_size() {
     check(threw, "tile_size 0 must throw");
 }
 
+void test_rejects_invalid_thread_count() {
+    Scene scene;
+    RenderConfig config;
+    config.width = 4;
+    config.height = 4;
+    config.threads = 0;
+    bool threw = false;
+    try {
+        static_cast<void>(render(scene, config));
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "threads 0 must throw");
+}
+
 Scene test_scene() {
     Scene scene;
     const auto grey = scene.add_material(Lambertian{Color{0.5, 0.5, 0.5}});
@@ -77,6 +97,26 @@ Scene test_scene() {
         {Point3{-1, -0.5, -2}, Point3{1, -0.5, -2}, Point3{1, 1, -2}, Point3{-1, 1, -2}},
         {{0, 1, 2}, {0, 2, 3}},
         grey});
+    return scene;
+}
+
+// Every material and the emitter, so every code path that draws random numbers
+// (diffuse bounce, glass reflect/refract choice, light sampling) is exercised.
+Scene mixed_scene() {
+    Scene scene;
+    const auto grey = scene.add_material(Lambertian{Color{0.5, 0.5, 0.5}});
+    const auto metal = scene.add_material(Metal{Color{0.8, 0.6, 0.2}});
+    const auto glass = scene.add_material(Dielectric{1.5});
+    const auto light = scene.add_material(Emission{Color{4, 4, 4}});
+    scene.add_hittable(Sphere{Point3{0, -100.5, -1}, 100.0, grey});
+    scene.add_hittable(Sphere{Point3{-0.6, 0, -1.2}, 0.4, metal});
+    scene.add_hittable(Sphere{Point3{0.6, 0, -1.2}, 0.4, glass});
+    scene.add_hittable(Sphere{Point3{0, 0.1, -2}, 0.5, grey});
+    scene.add_hittable(TriangleMesh{
+        {Point3{-0.5, 1.2, -1.5}, Point3{0.5, 1.2, -1.5}, Point3{0.5, 1.2, -0.8},
+         Point3{-0.5, 1.2, -0.8}},
+        {{0, 2, 1}, {0, 3, 2}},
+        light});
     return scene;
 }
 
@@ -111,6 +151,69 @@ void test_image_does_not_depend_on_tile_size() {
     }
 }
 
+bool counters_equal(const RenderCounters& a, const RenderCounters& b) {
+    return a.rays == b.rays && a.traversal.aabb_tests == b.traversal.aabb_tests
+           && a.traversal.primitive_tests == b.traversal.primitive_tests;
+}
+
+// Threads change only who renders a tile and when, never a pixel's value or the
+// amount of work.
+void test_image_does_not_depend_on_threads() {
+    Scene scene = mixed_scene();
+    scene.build_bvh();
+    RenderConfig config;
+    config.width = 37;  // odd sizes: clipped edge tiles
+    config.height = 23;
+    config.samples_per_pixel = 4;
+    config.max_bounces = 5;
+    config.threads = 1;
+    config.tile_size = 16;
+    RenderCounters reference_counters;
+    const Image reference = render(scene, config, {}, &reference_counters);
+    check(reference_counters.rays > 0, "reference render must trace rays");
+
+    // {threads, tile_size}: (4, 1) has 851 tiles and heavy counter contention;
+    // (8, 64) and (3, 100) have one tile, so only one worker runs.
+    const std::pair<int, int> cases[] = {{2, 7}, {4, 1}, {8, 64}, {3, 100}, {10, 16}};
+    for (const auto& [threads, tile_size] : cases) {
+        config.threads = threads;
+        config.tile_size = tile_size;
+        RenderCounters counters;
+        check(images_identical(render(scene, config, {}, &counters), reference),
+              "image must not depend on threads or tile size");
+        check(counters_equal(counters, reference_counters),
+              "counters must not depend on threads or tile size");
+    }
+}
+
+void test_progress_runs_on_calling_thread() {
+    Scene scene = mixed_scene();
+    scene.build_bvh();
+    RenderConfig config;
+    config.width = 37;
+    config.height = 23;
+    config.samples_per_pixel = 1;
+    config.max_bounces = 2;
+    config.threads = 4;
+    config.tile_size = 4;
+    const std::thread::id caller = std::this_thread::get_id();
+    std::vector<std::pair<int, int>> calls;
+    bool on_caller = true;
+    static_cast<void>(render(scene, config, [&](int completed, int total) {
+        on_caller = on_caller && std::this_thread::get_id() == caller;
+        calls.emplace_back(completed, total);
+    }));
+
+    check(on_caller, "progress must only be reported on the calling thread");
+    const int total = static_cast<int>(make_tiles(37, 23, 4).size());
+    check(!calls.empty() && calls.front() == std::pair{0, total}, "progress must start at 0");
+    check(calls.back() == std::pair{total, total}, "progress must end at total");
+    for (std::size_t i = 1; i < calls.size(); ++i) {
+        check(calls[i].first >= calls[i - 1].first, "progress must never go backwards");
+        check(calls[i].second == total, "total must stay the tile count");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -119,6 +222,9 @@ int main() {
         test_tile_count_and_order();
         test_rejects_invalid_tile_size();
         test_image_does_not_depend_on_tile_size();
+        test_rejects_invalid_thread_count();
+        test_image_does_not_depend_on_threads();
+        test_progress_runs_on_calling_thread();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;
