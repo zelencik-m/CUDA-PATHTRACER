@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
 
@@ -8,6 +9,7 @@
 #include "materials/Lambertian.h"
 #include "materials/Metal.h"
 #include "geometry/TriangleMesh.h"
+#include "rendering/Camera.h"
 #include "rendering/PathIntegrator.h"
 #include "rendering/Renderer.h"
 #include "rendering/Sampler.h"
@@ -239,6 +241,39 @@ void test_render_reports_traversal_work() {
     check(counters.traversal.primitive_tests > 0, "render must report primitive tests");
 }
 
+// A pixel's value depends only on its own (pixel, sample) sequences, not on the
+// pixels rendered before it: tracing one pixel alone reproduces it exactly.
+void test_pixel_does_not_depend_on_render_order() {
+    Scene scene = counting_scene();
+    scene.build_bvh();
+    RenderConfig config;
+    config.width = 3;
+    config.height = 3;
+    config.samples_per_pixel = 4;
+    config.max_bounces = 3;
+    const Image image = render(scene, config);
+
+    const Camera camera(config.width, config.height, config.vertical_fov_degrees,
+                        config.camera_position, config.camera_target, config.camera_up);
+    const PathIntegrator integrator{scene, config.max_bounces};
+    const int x = 2;
+    const int y = 1;
+    Color accumulated{0.0, 0.0, 0.0};
+    for (int sample = 0; sample < config.samples_per_pixel; ++sample) {
+        Sampler sampler = Sampler::for_sample(
+            config.seed, static_cast<std::uint32_t>(y * config.width + x),
+            static_cast<std::uint32_t>(sample));
+        const double offset_x = sampler.next_1d() - 0.5;
+        const double offset_y = sampler.next_1d() - 0.5;
+        accumulated += integrator.trace(
+            camera.ray_for_pixel(x, y, offset_x, offset_y), sampler);
+    }
+    const Color alone = accumulated / static_cast<double>(config.samples_per_pixel);
+    const Color& rendered = image.pixel(x, y);
+    check(alone.x() == rendered.x() && alone.y() == rendered.y() && alone.z() == rendered.z(),
+          "a pixel traced alone must equal the same pixel in the full render");
+}
+
 void test_rejects_invalid_bounce_limit() {
     const Scene scene;
     try {
@@ -265,6 +300,7 @@ int main() {
         test_counts_traced_rays();
         test_counts_traversal_work();
         test_render_reports_traversal_work();
+        test_pixel_does_not_depend_on_render_order();
         test_rejects_invalid_bounce_limit();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
