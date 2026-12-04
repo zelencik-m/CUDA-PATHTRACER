@@ -42,40 +42,38 @@ std::uint32_t sah_bin(double centroid, double min, double scale) {
 
 }  // namespace
 
-void Bvh::build(std::span<const std::unique_ptr<Hittable>> objects,
-                std::uint32_t max_leaf_size) {
+void Bvh::build(const GeometryView& geometry, std::uint32_t max_leaf_size) {
     if (max_leaf_size == 0) {
         throw std::invalid_argument("BVH max_leaf_size must be positive");
     }
 
     nodes_.clear();
     primitives_.clear();
-    object_count_ = objects.size();
+    sphere_count_ = geometry.spheres.size();
+    triangle_count_ = geometry.triangles.size();
     leaf_count_ = 0;
     max_depth_ = 0;
     max_leaf_size_ = max_leaf_size;
 
-    if (objects.size() > max_index) {
-        throw std::length_error("too many objects for a BVH");
+    if (geometry.primitive_count() > max_index) {
+        throw std::length_error("too many primitives for a BVH");
     }
 
     std::vector<BuildPrimitive> build_primitives;
-    for (std::size_t object = 0; object < objects.size(); ++object) {
-        const Hittable& hittable = *objects[object];
-        const std::size_t count = hittable.primitive_count();
-        if (count > max_index || build_primitives.size() + count > max_index) {
-            throw std::length_error("too many primitives for a BVH");
-        }
+    build_primitives.reserve(geometry.primitive_count());
+    const auto add = [&](PrimitiveKind kind, std::size_t count) {
         for (std::size_t index = 0; index < count; ++index) {
-            const Aabb bounds = hittable.primitive_bounds(index);
+            const PrimitiveRef ref{kind, static_cast<std::uint32_t>(index)};
+            const Aabb bounds = primitive_bounds(geometry, ref);
             build_primitives.push_back(BuildPrimitive{
                 .bounds = bounds,
                 .centroid = bounds.centroid(),
-                .ref = {static_cast<std::uint32_t>(object),
-                        static_cast<std::uint32_t>(index)},
+                .ref = ref,
             });
         }
-    }
+    };
+    add(PrimitiveKind::sphere, geometry.spheres.size());
+    add(PrimitiveKind::triangle, geometry.triangles.size());
 
     if (build_primitives.empty()) {
         return;
@@ -221,13 +219,14 @@ void Bvh::subdivide(std::uint32_t node_index,
     subdivide(left + 1, primitives, depth + 1);
 }
 
-HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
+HitRecord Bvh::intersect(const GeometryView& geometry,
                          const Ray& ray, double t_min, double t_max,
                          TraversalCounters& counters) const noexcept {
-    assert(objects.size() == object_count_);
-    HitRecord closest;
+    assert(geometry.spheres.size() == sphere_count_);
+    assert(geometry.triangles.size() == triangle_count_);
+    assert(geometry.triangle_transforms.size() == triangle_count_);
     if (nodes_.empty()) {
-        return closest;
+        return {};
     }
 
     const RayInv inv{ray};
@@ -238,8 +237,13 @@ HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
     const double t_root = intersect_aabb(nodes_[0].bounds, inv, t_min, t_max);
     if (t_root == Aabb::infinity) {
         counters += TraversalCounters{.aabb_tests = aabb_tests, .primitive_tests = 0};
-        return closest;
+        return {};
     }
+
+    // Only the distance and the primitive while searching; the hit record is
+    // built once, after traversal. t_max shrinks to the closest hit so far.
+    PrimitiveRef closest{};
+    bool found = false;
 
     struct StackEntry {
         std::uint32_t node;
@@ -263,11 +267,11 @@ HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
             for (std::uint32_t i = node.first_or_left; i < end; ++i) {
                 const PrimitiveRef ref = primitives_[i];
                 ++primitive_tests;
-                const HitRecord hit = objects[ref.object]->intersect_primitive(
-                    ref.index, ray, t_min, t_max);
-                if (hit.hit) {
-                    closest = hit;
-                    t_max = hit.t;
+                const double t = intersect_primitive(geometry, ref, ray, t_min, t_max);
+                if (t != no_hit) {
+                    closest = ref;
+                    found = true;
+                    t_max = t;
                 }
             }
             continue;
@@ -300,7 +304,7 @@ HitRecord Bvh::intersect(std::span<const std::unique_ptr<Hittable>> objects,
 
     counters += TraversalCounters{.aabb_tests = aabb_tests,
                                   .primitive_tests = primitive_tests};
-    return closest;
+    return found ? make_hit_record(geometry, closest, ray, t_max) : HitRecord{};
 }
 
 std::span<const BvhNode> Bvh::nodes() const noexcept {

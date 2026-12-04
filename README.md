@@ -125,76 +125,91 @@ the viewing direction.
 Add a flat-shaded triangle using three vertices and an existing scene material:
 
 ```cpp
-scene.add_hittable(pathtracer::Triangle{
+scene.add_triangle(
     pathtracer::Point3{-1.0, 0.0, -2.0},
     pathtracer::Point3{1.0, 0.0, -2.0},
-    pathtracer::Point3{0.0, 1.0, -2.0}, material_id});
+    pathtracer::Point3{0.0, 1.0, -2.0}, material_id);
 ```
 
-The intersection uses the edge-based Möller–Trumbore algorithm. Write
-`e1 = B - A`, `e2 = C - A`, and `s = O - A`. The ray equation becomes
-`s = u*e1 + v*e2 - t*D`. Taking dot products with cross products eliminates
-two unknowns at a time:
+The intersection uses the coordinate-transformation test of Baldwin and Weber
+(JCGT 2016). With `e1 = B - A` and `e2 = C - A`, every point can be written as
+`P = A + b1*e1 + b2*e2 + s*X`, where `X` is the coordinate axis along the
+largest component of the normal. When a triangle is added, the scene inverts
+that 3×3 basis once and stores the result with its translation as twelve
+numbers (`TriangleTransform`). A test then needs only dot products:
 
 ```text
-p   = cross(D, e2)
-det = dot(e1, p)
-u   = dot(s, p) / det
-q   = cross(s, e1)
-v   = dot(D, q) / det
-t   = dot(e2, q) / det
+s(P) = r2 · P + o2          (zero on the triangle's plane)
+t    = -s(O) / (r2 · D)     (reject if outside [t_min, t_max))
+H    = O + t*D
+b1   = r0 · H + o0,  b2 = r1 · H + o1
+hit  if b1 >= 0, b2 >= 0, b1 + b2 <= 1
 ```
 
-A zero determinant means there is no unique intersection: parallel, coplanar,
-and zero-direction rays return a miss. Both determinant signs are accepted,
-allowing hits from either side. A hit requires `u >= 0`, `v >= 0`,
-`u + v <= 1`, and `t_min <= t < t_max`. Directions need not be normalized.
-No fixed determinant epsilon is used, since it would depend on triangle and
-ray-direction scale. Very shallow angles can still amplify rounding error.
+`t` comes first, so a triangle beyond the closest hit so far is rejected before
+the barycentric coordinates are computed. Rays parallel to the plane and zero
+directions give an infinite or NaN `t` and miss. Both sides of the triangle are
+hit. Directions need not be normalized. Very shallow angles can still amplify
+rounding error. Compared with Möller–Trumbore on the vertices (kept in the unit
+tests as a reference), it measured 1–6% faster overall, for 96 extra bytes per
+triangle.
 
-The unit normal is `normalize(cross(e1, e2))`, so vertex winding defines the
-front side. It is passed to `set_face_normal`, which orients the recorded normal
-against the incoming ray. Zero-area triangles (collinear or repeated vertices)
-throw `std::invalid_argument` at construction. Edges and vertices are included;
+The unit normal is `normalize(cross(e1, e2))`, stored in the `Triangle` with
+the vertices and material, so vertex winding defines the front side. It is
+passed to `set_face_normal`, which orients the recorded normal against the
+incoming ray. Zero-area triangles (collinear or repeated vertices)
+throw `std::invalid_argument` when added. Edges and vertices are included;
 this basic floating-point implementation does not guarantee watertight shared
-edges for arbitrary geometry. Scene traversal keeps the first hit at an exact
-distance tie, checking objects in insertion order.
+edges for arbitrary geometry. At an exact distance tie the first primitive
+tested wins: brute force tests all spheres, then all triangles, each in
+insertion order; the BVH tests them in tree order.
+
+The scene stores geometry as plain data in one flat array per primitive kind
+(`Sphere`, `Triangle`), with no virtual calls. Triangles have a second, parallel
+array of `TriangleTransform`s: traversal reads only those, and the `Triangle`
+records are read for BVH bounds and once per ray for the hit point, normal and
+material. The BVH refers to a primitive by kind and index and dispatches with a
+`switch`. The primitive tests are marked always-inline, because clang's cost
+model declined to inline them into the traversal loop on its own. The same
+arrays can be copied to a GPU as they are.
 
 ## Indexed triangle meshes
 
-`TriangleMesh` owns a vertex array and faces that refer to three vertex indices.
-All faces in one mesh use the same scene material. Construction checks indices,
-finite coordinates, and nonzero face area, then caches each flat face normal.
-The initial implementation tests faces one by one; acceleration structures
-remain a later step.
+A `Mesh` is a vertex array plus faces that refer to three vertex indices.
+`Scene::add_mesh` checks indices, finite coordinates, and nonzero face area,
+then copies every face into the triangle array as a self-contained `Triangle`
+(three vertices, flat normal, material). All faces of one mesh use the same
+material. The index buffer is not kept: traversal reads one triangle record
+instead of following indices, at the cost of storing shared vertices several
+times.
 
 ### Loading OBJ files
 
-`load_obj` reads vertex positions and polygon faces into a `TriangleMesh`:
+`load_obj` reads vertex positions and polygon faces into a `Mesh`:
 
 ```cpp
 #include "geometry/ObjLoader.h"
 
-const pathtracer::TriangleMesh mesh =
-    pathtracer::load_obj("assets/model.obj", material_id);
-scene.add_hittable(mesh);
+const pathtracer::Mesh mesh = pathtracer::load_obj("assets/model.obj");
+scene.add_mesh(mesh, material_id);
 ```
 
 The loader supports positive and negative vertex indices, the common `v`,
 `v/vt`, `v//vn`, and `v/vt/vn` face forms, and fan triangulation for planar
 convex polygons. Texture coordinates, normals, groups, and material assignments
-are ignored because `TriangleMesh` stores positions and one material for the
+are ignored because a mesh stores positions and one material for the
 whole mesh. Concave and non-planar polygons are rejected so fan triangulation
 cannot silently change their shape. Malformed geometry raises
-`std::invalid_argument`; file open/read failures raise `std::runtime_error`.
+`std::invalid_argument` (degenerate triangles when the mesh is added to the
+scene); file open/read failures raise `std::runtime_error`.
 OBJ paths are resolved relative to the JSON scene file.
 
 ```cpp
-scene.add_hittable(pathtracer::TriangleMesh{
-    {pathtracer::Point3{-1.0, 0.0, -2.0},
-     pathtracer::Point3{1.0, 0.0, -2.0},
-     pathtracer::Point3{0.0, 1.0, -2.0}},
-    {{0, 1, 2}}, material_id});
+scene.add_mesh(pathtracer::Mesh{
+    .vertices = {pathtracer::Point3{-1.0, 0.0, -2.0},
+                 pathtracer::Point3{1.0, 0.0, -2.0},
+                 pathtracer::Point3{0.0, 1.0, -2.0}},
+    .faces = {{0, 1, 2}}}, material_id);
 ```
 
 ## Test

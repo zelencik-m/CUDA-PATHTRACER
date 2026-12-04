@@ -1,13 +1,10 @@
 #include <cassert>
 #include <cmath>
 #include <limits>
-#include <memory>
 #include <stdexcept>
 #include <variant>
 
-#include "geometry/Sphere.h"
-#include "geometry/Triangle.h"
-#include "geometry/TriangleMesh.h"
+#include "geometry/Mesh.h"
 #include "scene/Scene.h"
 
 namespace {
@@ -29,7 +26,6 @@ void test_bvh_dispatch() {
     using pathtracer::Point3;
     using pathtracer::Ray;
     using pathtracer::Scene;
-    using pathtracer::Sphere;
     using pathtracer::Vec3;
     constexpr double t_min = 0.001;
     const double infinity = std::numeric_limits<double>::infinity();
@@ -49,16 +45,16 @@ void test_bvh_dispatch() {
         pathtracer::Lambertian{pathtracer::Color{0.8, 0.1, 0.1}});
     const auto blue = scene.add_material(
         pathtracer::Lambertian{pathtracer::Color{0.1, 0.2, 0.8}});
-    scene.add_hittable(Sphere{Point3{0.0, 0.0, -3.0}, 0.5, red});
-    scene.add_hittable(Sphere{Point3{1.5, 0.5, -4.0}, 1.0, blue});
-    scene.add_hittable(Sphere{Point3{0.0, -1001.0, -3.0}, 1000.0, red});
-    scene.add_hittable(pathtracer::Triangle{
-        Point3{-2.0, -1.0, -5.0}, Point3{2.0, -1.0, -5.0}, Point3{0.0, 2.0, -5.0}, blue});
-    scene.add_hittable(pathtracer::TriangleMesh{
+    scene.add_sphere(Point3{0.0, 0.0, -3.0}, 0.5, red);
+    scene.add_sphere(Point3{1.5, 0.5, -4.0}, 1.0, blue);
+    scene.add_sphere(Point3{0.0, -1001.0, -3.0}, 1000.0, red);
+    scene.add_triangle(
+        Point3{-2.0, -1.0, -5.0}, Point3{2.0, -1.0, -5.0}, Point3{0.0, 2.0, -5.0}, blue);
+    scene.add_mesh(pathtracer::Mesh{
         {Point3{-3.0, -1.0, -2.0}, Point3{-1.0, -1.0, -2.0},
          Point3{-1.0, 1.0, -2.5}, Point3{-3.0, 1.0, -2.5}},
-        {{0, 1, 2}, {0, 2, 3}},
-        red});
+        {{0, 1, 2}, {0, 2, 3}}},
+        red);
     assert(scene.primitive_count() == 6);
     assert(!scene.has_bvh());
 
@@ -80,7 +76,7 @@ void test_bvh_dispatch() {
     assert(hits > 0);
 
     // Adding an object discards the BVH.
-    scene.add_hittable(Sphere{Point3{0.0, 0.0, -1.0}, 0.25, blue});
+    scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.25, blue);
     assert(!scene.has_bvh());
     const auto new_hit = scene.intersect(forward_ray, t_min, infinity);
     assert(new_hit.hit && new_hit.t == 0.75 && new_hit.material_id == blue);
@@ -95,7 +91,6 @@ void test_traversal_counters() {
     using pathtracer::Point3;
     using pathtracer::Ray;
     using pathtracer::Scene;
-    using pathtracer::Sphere;
     using pathtracer::TraversalCounters;
     using pathtracer::Vec3;
     constexpr double t_min = 0.001;
@@ -106,15 +101,15 @@ void test_traversal_counters() {
     Scene scene;
     const auto grey = scene.add_material(
         pathtracer::Lambertian{pathtracer::Color{0.5, 0.5, 0.5}});
-    scene.add_hittable(Sphere{Point3{0.0, 0.0, -3.0}, 0.5, grey});
+    scene.add_sphere(Point3{0.0, 0.0, -3.0}, 0.5, grey);
     assert(scene.primitive_count() == 1);
-    scene.add_hittable(Sphere{Point3{2.0, 0.0, -3.0}, 0.5, grey});
+    scene.add_sphere(Point3{2.0, 0.0, -3.0}, 0.5, grey);
     assert(scene.primitive_count() == 2);
-    scene.add_hittable(pathtracer::TriangleMesh{
+    scene.add_mesh(pathtracer::Mesh{
         {Point3{-1.0, -1.0, -5.0}, Point3{1.0, -1.0, -5.0},
          Point3{1.0, 1.0, -5.0}, Point3{-1.0, 1.0, -5.0}},
-        {{0, 1, 2}, {0, 2, 3}},
-        grey});
+        {{0, 1, 2}, {0, 2, 3}}},
+        grey);
     assert(scene.primitive_count() == 4);
 
     // Brute force counts every primitive.
@@ -146,7 +141,6 @@ int main() {
     using pathtracer::Point3;
     using pathtracer::Ray;
     using pathtracer::Scene;
-    using pathtracer::Sphere;
     using pathtracer::Vec3;
 
     const Ray forward_ray{Point3{0.0, 0.0, 0.0}, Vec3{0.0, 0.0, -1.0}};
@@ -161,11 +155,10 @@ int main() {
         pathtracer::Lambertian{pathtracer::Color{0.8, 0.1, 0.1}});
     const auto blue = scene.add_material(
         pathtracer::Lambertian{pathtracer::Color{0.1, 0.2, 0.8}});
-    scene.add_hittable(Sphere{Point3{0.0, 0.0, -3.0}, 0.5, red});
-    scene.add_hittable(
-        std::make_unique<Sphere>(Point3{0.0, 0.0, -1.0}, 0.5, blue));
+    scene.add_sphere(Point3{0.0, 0.0, -3.0}, 0.5, red);
+    scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.5, blue);
 
-    assert(scene.hittables().size() == 2);
+    assert(scene.object_count() == 2);
 
     const auto closest_hit = scene.intersect(forward_ray, t_min, t_max);
     assert(closest_hit.hit);
@@ -186,12 +179,10 @@ int main() {
     Scene reversed_scene;
     const auto shared_material = reversed_scene.add_material(
         pathtracer::Lambertian{pathtracer::Color{0.3, 0.4, 0.5}});
-    reversed_scene.add_hittable(
-        Sphere{Point3{0.0, 0.0, -1.0}, 0.5, shared_material});
-    reversed_scene.add_hittable(
-        Sphere{Point3{0.0, 0.0, -3.0}, 0.5, shared_material});
-    assert(reversed_scene.hittables()[0]->material_id() == shared_material);
-    assert(reversed_scene.hittables()[1]->material_id() == shared_material);
+    reversed_scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.5, shared_material);
+    reversed_scene.add_sphere(Point3{0.0, 0.0, -3.0}, 0.5, shared_material);
+    assert(reversed_scene.spheres()[0].material_id == shared_material);
+    assert(reversed_scene.spheres()[1].material_id == shared_material);
 
     const auto reversed_hit = reversed_scene.intersect(
         forward_ray, t_min, t_max);
@@ -201,21 +192,20 @@ int main() {
 
     bool unknown_material_threw = false;
     try {
-        reversed_scene.add_hittable(
-            Sphere{Point3{}, 1.0, shared_material + 1});
+        reversed_scene.add_sphere(Point3{}, 1.0, shared_material + 1);
     } catch (const std::invalid_argument&) {
         unknown_material_threw = true;
     }
     assert(unknown_material_threw);
 
     // Mixed geometry must still return the nearest hit and its material.
-    scene.add_hittable(pathtracer::Triangle{
+    scene.add_triangle(
         Point3{-1.0, -1.0, -0.25}, Point3{1.0, -1.0, -0.25},
-        Point3{0.0, 1.0, -0.25}, red});
-    scene.add_hittable(pathtracer::Triangle{
+        Point3{0.0, 1.0, -0.25}, red);
+    scene.add_triangle(
         Point3{-1.0, -1.0, -4.0}, Point3{1.0, -1.0, -4.0},
-        Point3{0.0, 1.0, -4.0}, blue});
-    assert(scene.hittables().size() == 4);
+        Point3{0.0, 1.0, -4.0}, blue);
+    assert(scene.object_count() == 4);
     const auto triangle_hit = scene.intersect(forward_ray, t_min, t_max);
     assert(triangle_hit.hit && triangle_hit.t == 0.25);
     assert(triangle_hit.material_id == red);
@@ -225,14 +215,14 @@ int main() {
 
     unknown_material_threw = false;
     try {
-        scene.add_hittable(pathtracer::Triangle{
+        scene.add_triangle(
             Point3{}, Point3{1.0, 0.0, 0.0}, Point3{0.0, 1.0, 0.0},
-            pathtracer::invalid_material_id});
+            pathtracer::invalid_material_id);
     } catch (const std::invalid_argument&) {
         unknown_material_threw = true;
     }
     assert(unknown_material_threw);
-    assert(scene.hittables().size() == 4);
+    assert(scene.object_count() == 4);
 
     test_bvh_dispatch();
     test_traversal_counters();

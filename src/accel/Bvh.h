@@ -2,20 +2,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <span>
 #include <vector>
 
 #include "accel/TraversalCounters.h"
 #include "geometry/Aabb.h"
-#include "geometry/Hittable.h"
+#include "geometry/Geometry.h"
+#include "rendering/HitRecord.h"
 
 namespace pathtracer {
-
-struct PrimitiveRef {
-    std::uint32_t object{0};
-    std::uint32_t index{0};
-};
 
 struct BvhNode {
     Aabb bounds;
@@ -31,18 +26,17 @@ static_assert(sizeof(BvhNode) == 56);
 // Traversal stack size; deeper trees are rejected by build().
 inline constexpr int bvh_max_depth = 64;
 
-// Binned-SAH BVH over the primitives of a list of objects.
+// Binned-SAH BVH over all primitives of a GeometryView.
 class Bvh {
 public:
     // Nodes with more than max_leaf_size primitives are always split (except
     // for coincident centroids); smaller nodes become leaves when the surface
     // area heuristic says testing their primitives is cheaper than splitting.
-    void build(std::span<const std::unique_ptr<Hittable>> objects,
-               std::uint32_t max_leaf_size = 4);
+    void build(const GeometryView& geometry, std::uint32_t max_leaf_size = 4);
 
-    // `objects` must be the list the BVH was built from.
+    // `geometry` must hold the same primitives the BVH was built from.
     [[nodiscard]] HitRecord intersect(
-        std::span<const std::unique_ptr<Hittable>> objects, const Ray& ray,
+        const GeometryView& geometry, const Ray& ray,
         double t_min, double t_max, TraversalCounters& counters) const noexcept;
 
     // nodes()[0] is the root.
@@ -61,7 +55,8 @@ private:
 
     std::vector<BvhNode> nodes_;
     std::vector<PrimitiveRef> primitives_;
-    std::size_t object_count_{0};
+    std::size_t sphere_count_{0};
+    std::size_t triangle_count_{0};
     std::size_t leaf_count_{0};
     int max_depth_{0};
     std::uint32_t max_leaf_size_{4};

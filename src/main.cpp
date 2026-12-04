@@ -194,7 +194,7 @@ int main(int argc, char* argv[]) {
         const std::size_t primitive_count = loaded.scene.primitive_count();
 
         if (!arguments.quiet) {
-            print_header(style, arguments, config, loaded.scene.hittables().size(),
+            print_header(style, arguments, config, loaded.scene.object_count(),
                          primitive_count, timings, bvh);
         }
 
@@ -231,7 +231,7 @@ int main(int argc, char* argv[]) {
                 pathtracer::RunStats{
                     .scene_path = arguments.scene_path,
                     .config = config,
-                    .object_count = loaded.scene.hittables().size(),
+                    .object_count = loaded.scene.object_count(),
                     .primitive_count = primitive_count,
                     .bvh = bvh,
                     .timings = timings,

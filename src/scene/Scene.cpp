@@ -1,6 +1,8 @@
 #include "scene/Scene.h"
 
+#include <cmath>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace pathtracer {
@@ -14,23 +16,76 @@ const Material& Scene::material(MaterialId id) const {
     return materials_.at(id);
 }
 
-void Scene::add_hittable(std::unique_ptr<Hittable> hittable) {
-    if (!hittable) {
-        throw std::invalid_argument("cannot add a null hittable");
+void Scene::check_material(MaterialId material_id) const {
+    if (material_id >= materials_.size()) {
+        throw std::invalid_argument("object references an unknown material");
     }
-    if (hittable->material_id() >= materials_.size()) {
-        throw std::invalid_argument("hittable references an unknown material");
-    }
-    const std::size_t primitives = hittable->primitive_count();
-    hittables_.push_back(std::move(hittable));
-    primitive_count_ += primitives;
-    // The BVH no longer covers every object.
+}
+
+void Scene::geometry_changed() noexcept {
+    ++object_count_;
+    // The BVH no longer covers every primitive.
     bvh_ = Bvh{};
     has_bvh_ = false;
 }
 
+void Scene::add_sphere(const Point3& center, double radius, MaterialId material_id) {
+    if (radius <= 0.0) {
+        throw std::invalid_argument("sphere radius must be positive");
+    }
+    check_material(material_id);
+    spheres_.push_back(Sphere{.center = center, .radius = radius, .material_id = material_id});
+    geometry_changed();
+}
+
+void Scene::add_triangle(const Point3& a, const Point3& b, const Point3& c,
+                         MaterialId material_id) {
+    check_material(material_id);
+    triangles_.push_back(make_triangle(a, b, c, material_id));
+    triangle_transforms_.push_back(make_triangle_transform(triangles_.back()));
+    geometry_changed();
+}
+
+void Scene::add_mesh(const Mesh& mesh, MaterialId material_id) {
+    check_material(material_id);
+    for (const Point3& vertex : mesh.vertices) {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            if (!std::isfinite(vertex[axis])) {
+                throw std::invalid_argument("mesh vertices must be finite");
+            }
+        }
+    }
+
+    // Validate every face before appending, so a bad mesh adds nothing.
+    std::vector<Triangle> triangles;
+    triangles.reserve(mesh.faces.size());
+    for (std::size_t face_index = 0; face_index < mesh.faces.size(); ++face_index) {
+        const Mesh::Face& face = mesh.faces[face_index];
+        for (const std::size_t index : face) {
+            if (index >= mesh.vertices.size()) {
+                throw std::invalid_argument("mesh face " +
+                    std::to_string(face_index) + " index is out of range");
+            }
+        }
+        try {
+            triangles.push_back(make_triangle(mesh.vertices[face[0]], mesh.vertices[face[1]],
+                                              mesh.vertices[face[2]], material_id));
+        } catch (const std::invalid_argument&) {
+            throw std::invalid_argument("mesh face " +
+                std::to_string(face_index) + " is degenerate");
+        }
+    }
+
+    triangles_.insert(triangles_.end(), triangles.begin(), triangles.end());
+    triangle_transforms_.reserve(triangles_.size());
+    for (const Triangle& triangle : triangles) {
+        triangle_transforms_.push_back(make_triangle_transform(triangle));
+    }
+    geometry_changed();
+}
+
 void Scene::build_bvh(std::uint32_t max_leaf_size) {
-    bvh_.build(hittables_, max_leaf_size);
+    bvh_.build(geometry(), max_leaf_size);
     has_bvh_ = true;
 }
 
@@ -50,33 +105,56 @@ HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max) const noe
 HitRecord Scene::intersect(const Ray& ray, double t_min, double t_max,
                            TraversalCounters& counters) const noexcept {
     if (has_bvh_) {
-        return bvh_.intersect(hittables_, ray, t_min, t_max, counters);
+        return bvh_.intersect(geometry(), ray, t_min, t_max, counters);
     }
-    counters.primitive_tests += primitive_count_;
+    counters.primitive_tests += primitive_count();
     return intersect_brute_force(ray, t_min, t_max);
 }
 
 HitRecord Scene::intersect_brute_force(
     const Ray& ray, double t_min, double t_max) const noexcept {
-    HitRecord closest_hit;
+    PrimitiveRef closest{};
+    bool found = false;
 
-    for (const auto& hittable : hittables_) {
-        const HitRecord candidate = hittable->intersect(ray, t_min, t_max);
-        if (candidate.hit) {
-            closest_hit = candidate;
-            t_max = candidate.t;
+    for (std::size_t i = 0; i < spheres_.size(); ++i) {
+        const double t = intersect_sphere(spheres_[i], ray, t_min, t_max);
+        if (t != no_hit) {
+            closest = {PrimitiveKind::sphere, static_cast<std::uint32_t>(i)};
+            found = true;
+            t_max = t;
+        }
+    }
+    for (std::size_t i = 0; i < triangles_.size(); ++i) {
+        const double t = intersect_triangle(triangle_transforms_[i], ray, t_min, t_max);
+        if (t != no_hit) {
+            closest = {PrimitiveKind::triangle, static_cast<std::uint32_t>(i)};
+            found = true;
+            t_max = t;
         }
     }
 
-    return closest_hit;
+    return found ? make_hit_record(geometry(), closest, ray, t_max) : HitRecord{};
 }
 
-const std::vector<std::unique_ptr<Hittable>>& Scene::hittables() const noexcept {
-    return hittables_;
+std::span<const Sphere> Scene::spheres() const noexcept {
+    return spheres_;
+}
+
+std::span<const Triangle> Scene::triangles() const noexcept {
+    return triangles_;
+}
+
+GeometryView Scene::geometry() const noexcept {
+    return GeometryView{
+        .spheres = spheres_, .triangles = triangles_, .triangle_transforms = triangle_transforms_};
+}
+
+std::size_t Scene::object_count() const noexcept {
+    return object_count_;
 }
 
 std::size_t Scene::primitive_count() const noexcept {
-    return primitive_count_;
+    return spheres_.size() + triangles_.size();
 }
 
 }  // namespace pathtracer

@@ -1,9 +1,15 @@
 #pragma once
 
+#include <limits>
+
 #include "geometry/Ray.h"
 #include "materials/Material.h"
 
 namespace pathtracer {
+
+    // Returned by primitive tests that miss. Never a valid hit distance,
+    // because hits must lie below t_max <= infinity.
+    inline constexpr double no_hit = std::numeric_limits<double>::infinity();
 
     struct HitRecord {
         Point3 point;
