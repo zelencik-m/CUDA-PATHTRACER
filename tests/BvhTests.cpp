@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -241,15 +242,26 @@ void test_single_sphere() {
 }
 
 void test_leaf_threshold() {
-    const Objects four = spheres_at({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}});
+    // Heavily overlapping spheres: splitting would not shrink the boxes, so
+    // SAH keeps them in one leaf.
+    const Objects overlapping =
+        spheres_at({{0, 0, 0}, {0.01, 0, 0}, {0.02, 0, 0}, {0.03, 0, 0}});
     Bvh bvh;
-    bvh.build(four, 4);
+    bvh.build(overlapping, 4);
     assert(bvh.nodes().size() == 1);
-    validate(bvh, four);
+    validate(bvh, overlapping);
 
-    const Objects five = spheres_at({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}});
+    // Same count, far apart: SAH splits even though 4 <= max_leaf_size.
+    const Objects spread = spheres_at({{0, 0, 0}, {10, 0, 0}, {20, 0, 0}, {30, 0, 0}});
+    bvh.build(spread, 4);
+    assert(bvh.nodes().size() > 1);
+    validate(bvh, spread);
+
+    // Above max_leaf_size a node is always split, even when SAH prefers a leaf.
+    const Objects five = spheres_at(
+        {{0, 0, 0}, {0.01, 0, 0}, {0.02, 0, 0}, {0.03, 0, 0}, {0.04, 0, 0}});
     bvh.build(five, 4);
-    assert(bvh.nodes().size() == 3);
+    assert(bvh.nodes().size() >= 3);
     validate(bvh, five);
 }
 
@@ -279,16 +291,37 @@ void test_random_scenes() {
     }
 }
 
-void test_balanced_depth() {
-    // Median split with leaf size 1: depth ceil(log2 N) + 1.
-    std::mt19937 rng{99};
-    for (const int n : {1, 2, 3, 7, 8, 9, 100, 1000}) {
-        const Objects objects = random_scene(rng, n, 0, 0);
+void test_sah_isolates_outlier() {
+    // Nine clustered spheres and one far away. A median split would put the
+    // outlier with four cluster spheres in one large box; SAH separates it.
+    std::vector<Point3> centers;
+    for (int i = 0; i < 9; ++i) centers.emplace_back(0.1 * i, 0.0, 0.0);
+    centers.emplace_back(100.0, 0.0, 0.0);
+    const Objects objects = spheres_at(centers);
+    Bvh bvh;
+    bvh.build(objects, 1);
+    validate(bvh, objects);
+
+    const BvhNode& root = bvh.nodes()[0];
+    assert(!root.is_leaf());
+    const BvhNode& right = bvh.nodes()[root.first_or_left + 1];
+    assert(right.is_leaf() && right.count == 1);
+    assert(same_box(right.bounds, objects[9]->primitive_bounds(0)));
+}
+
+void test_depth_limit() {
+    // Exponentially spaced spheres: every SAH split peels off only the last
+    // few, so an unguarded tree would be about as deep as the sphere count.
+    for (const int n : {100, 300}) {
+        std::vector<Point3> centers;
+        for (int i = 0; i < n; ++i) centers.emplace_back(std::ldexp(1.0, i), 0.0, 0.0);
+        const Objects objects = spheres_at(centers);
         Bvh bvh;
-        bvh.build(objects, 1);
+        bvh.build(objects, 1);   // must not throw
         validate(bvh, objects);
-        assert(bvh.max_depth() == ceil_log2(static_cast<std::size_t>(n)) + 1);
-        assert(bvh.leaf_count() == static_cast<std::size_t>(n));
+        std::cout << n << " exponentially spaced spheres: depth " << bvh.max_depth() << "\n";
+        assert(bvh.max_depth() <= bvh_max_depth);
+        assert(bvh.max_depth() > ceil_log2(static_cast<std::size_t>(n)) + 1);
     }
 }
 
@@ -445,7 +478,8 @@ int main() {
     test_leaf_threshold();
     test_identical_centroids();
     test_random_scenes();
-    test_balanced_depth();
+    test_sah_isolates_outlier();
+    test_depth_limit();
     test_deterministic_and_rebuild();
     test_invalid_leaf_size();
     test_traversal_cases();

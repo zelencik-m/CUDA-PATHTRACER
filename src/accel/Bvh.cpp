@@ -1,6 +1,7 @@
 #include "accel/Bvh.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <limits>
 #include <stdexcept>
@@ -16,6 +17,28 @@ struct Bvh::BuildPrimitive {
 namespace {
 
 constexpr std::size_t max_index = std::numeric_limits<std::uint32_t>::max();
+
+// Binned SAH (Wald 2007): centroids are sorted into equal-width bins along the
+// longest centroid axis, and only the planes between bins are evaluated.
+constexpr std::uint32_t sah_bin_count = 16;
+// Relative cost of one traversal step and one primitive test.
+constexpr double sah_traversal_cost = 1.0;
+constexpr double sah_intersection_cost = 1.0;
+
+int ceil_log2(std::uint32_t n) {
+    int result = 0;
+    while ((std::uint64_t{1} << result) < n) {
+        ++result;
+    }
+    return result;
+}
+
+// Used both for binning and for partitioning, so a primitive always lands on
+// the side of the split that its bin was counted on.
+std::uint32_t sah_bin(double centroid, double min, double scale) {
+    const auto bin = static_cast<std::uint32_t>((centroid - min) * scale);
+    return std::min(bin, sah_bin_count - 1);
+}
 
 }  // namespace
 
@@ -92,24 +115,105 @@ void Bvh::subdivide(std::uint32_t node_index,
     nodes_[node_index].bounds = bounds;
     max_depth_ = std::max(max_depth_, depth);
 
-    // Coincident centroids cannot be split.
     const std::size_t axis = centroid_bounds.longest_axis();
-    if (count <= max_leaf_size_ || centroid_bounds.extent(axis) == 0.0) {
+    const double extent = centroid_bounds.extent(axis);
+    // Coincident centroids cannot be split.
+    if (count == 1 || extent == 0.0) {
         ++leaf_count_;
         return;
     }
 
-    const std::uint32_t half = count / 2;
     const auto begin = primitives.begin() + first;
-    std::nth_element(begin, begin + half, begin + count,
-                     [axis](const BuildPrimitive& lhs, const BuildPrimitive& rhs) {
-                         return lhs.centroid[axis] < rhs.centroid[axis];
-                     });
+    std::uint32_t split = 0;  // primitives in the left child
+
+    // SAH splits can make the tree unbalanced. Use them only while a median
+    // subtree below this node would still fit within bvh_max_depth.
+    if (depth + ceil_log2(count) < bvh_max_depth) {
+        struct Bin {
+            Aabb bounds;
+            std::uint32_t count{0};
+        };
+        std::array<Bin, sah_bin_count> bins{};
+        const double min = centroid_bounds.min[axis];
+        const double scale = sah_bin_count / extent;
+        for (std::uint32_t i = first; i < first + count; ++i) {
+            Bin& bin = bins[sah_bin(primitives[i].centroid[axis], min, scale)];
+            bin.bounds.expand(primitives[i].bounds);
+            ++bin.count;
+        }
+
+        // Plane p lies between bins p and p + 1. Sweep from the right to get
+        // the area and count right of each plane, then from the left.
+        constexpr std::uint32_t plane_count = sah_bin_count - 1;
+        std::array<double, plane_count> right_area{};
+        std::array<std::uint32_t, plane_count> right_count{};
+        Aabb right_bounds;
+        std::uint32_t right_total = 0;
+        for (std::uint32_t p = plane_count; p > 0; --p) {
+            right_bounds.expand(bins[p].bounds);
+            right_total += bins[p].count;
+            right_area[p - 1] = right_bounds.surface_area();
+            right_count[p - 1] = right_total;
+        }
+
+        // Costs are multiplied by the node's surface area, which turns the
+        // hit probabilities SA(child) / SA(node) into plain areas.
+        const double node_area = bounds.surface_area();
+        double best_cost = std::numeric_limits<double>::infinity();
+        std::uint32_t best_plane = plane_count;
+        Aabb left_bounds;
+        std::uint32_t left_total = 0;
+        for (std::uint32_t p = 0; p < plane_count; ++p) {
+            left_bounds.expand(bins[p].bounds);
+            left_total += bins[p].count;
+            if (left_total == 0 || right_count[p] == 0) {
+                continue;
+            }
+            const double cost = sah_traversal_cost * node_area
+                + sah_intersection_cost
+                      * (left_bounds.surface_area() * left_total
+                         + right_area[p] * right_count[p]);
+            if (cost < best_cost) {
+                best_cost = cost;
+                best_plane = p;
+            }
+        }
+
+        // Nodes above max_leaf_size are always split; smaller ones become a
+        // leaf when testing all their primitives is cheaper than splitting.
+        const double leaf_cost = sah_intersection_cost * count * node_area;
+        if (count <= max_leaf_size_ && leaf_cost <= best_cost) {
+            ++leaf_count_;
+            return;
+        }
+
+        if (best_plane < plane_count) {
+            const auto middle = std::partition(
+                begin, begin + count, [&](const BuildPrimitive& primitive) {
+                    return sah_bin(primitive.centroid[axis], min, scale) <= best_plane;
+                });
+            split = static_cast<std::uint32_t>(middle - begin);
+        }
+    }
+
+    // Median split: past the depth budget, or if SAH found no plane with
+    // primitives on both sides (for example non-finite costs).
+    if (split == 0 || split == count) {
+        if (count <= max_leaf_size_) {
+            ++leaf_count_;
+            return;
+        }
+        split = count / 2;
+        std::nth_element(begin, begin + split, begin + count,
+                         [axis](const BuildPrimitive& lhs, const BuildPrimitive& rhs) {
+                             return lhs.centroid[axis] < rhs.centroid[axis];
+                         });
+    }
 
     const auto left = static_cast<std::uint32_t>(nodes_.size());
-    nodes_.push_back(BvhNode{.bounds = {}, .first_or_left = first, .count = half});
+    nodes_.push_back(BvhNode{.bounds = {}, .first_or_left = first, .count = split});
     nodes_.push_back(BvhNode{
-        .bounds = {}, .first_or_left = first + half, .count = count - half});
+        .bounds = {}, .first_or_left = first + split, .count = count - split});
     nodes_[node_index].first_or_left = left;
     nodes_[node_index].count = 0;
 

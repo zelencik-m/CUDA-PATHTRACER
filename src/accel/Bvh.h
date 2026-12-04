@@ -31,9 +31,12 @@ static_assert(sizeof(BvhNode) == 56);
 // Traversal stack size; deeper trees are rejected by build().
 inline constexpr int bvh_max_depth = 64;
 
-// Median-split BVH over the primitives of a list of objects.
+// Binned-SAH BVH over the primitives of a list of objects.
 class Bvh {
 public:
+    // Nodes with more than max_leaf_size primitives are always split (except
+    // for coincident centroids); smaller nodes become leaves when the surface
+    // area heuristic says testing their primitives is cheaper than splitting.
     void build(std::span<const std::unique_ptr<Hittable>> objects,
                std::uint32_t max_leaf_size = 4);
 
