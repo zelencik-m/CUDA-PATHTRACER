@@ -13,14 +13,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(pathtracer_core
     src/accel/Bvh.cpp
     src/geometry/Aabb.cpp
-    src/geometry/Ray.cpp
     src/geometry/ObjLoader.cpp
     src/geometry/Sphere.cpp
     src/geometry/Triangle.cpp
     src/geometry/TriangleIntersection.cpp
     src/geometry/TriangleMesh.cpp
     src/image/Image.cpp
-    src/math/Vec3.cpp
     src/rendering/Camera.cpp
     src/rendering/PathIntegrator.cpp
     src/rendering/RenderConfig.cpp
