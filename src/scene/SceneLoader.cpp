@@ -3,12 +3,14 @@
 #include <boost/json.hpp>
 
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -206,6 +208,9 @@ LoadedScene load_scene(const std::filesystem::path& path) {
 
     const Array& objects = array_value(required(root_object, "objects", "scene"), "scene.objects");
     const std::filesystem::path scene_directory = std::filesystem::absolute(path).parent_path();
+    // Each OBJ file is parsed once per scene, untranslated; objects that reuse
+    // it (e.g. the same mesh with two materials) copy the parsed mesh.
+    std::map<std::filesystem::path, Mesh> obj_cache;
     for (std::size_t i = 0; i < objects.size(); ++i) {
         const std::string where = "objects[" + std::to_string(i) + "]";
         const Object& object = object_value(objects[i], where);
@@ -237,7 +242,21 @@ LoadedScene load_scene(const std::filesystem::path& path) {
                 if (obj_path.is_relative()) {
                     obj_path = scene_directory / obj_path;
                 }
-                Mesh mesh = load_obj(obj_path);
+                // "./b.obj" and "b.obj" are the same file: the key is the
+                // canonical path (absolute, no "." or "..", symlinks resolved).
+                // canonical() fails if the file does not exist; then load_obj
+                // runs uncached and reports the error as before.
+                std::error_code canonical_error;
+                std::filesystem::path key =
+                    std::filesystem::canonical(obj_path, canonical_error);
+                auto cached = obj_cache.end();
+                if (!canonical_error) {
+                    cached = obj_cache.find(key);
+                    if (cached == obj_cache.end()) {
+                        cached = obj_cache.emplace(std::move(key), load_obj(obj_path)).first;
+                    }
+                }
+                Mesh mesh = canonical_error ? load_obj(obj_path) : cached->second;
                 // Skipped at zero: -0.0 + 0.0 would turn -0.0 coordinates into +0.0.
                 if (position != Vec3{0, 0, 0}) {
                     for (Point3& vertex : mesh.vertices) vertex += position;
