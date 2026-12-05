@@ -181,6 +181,46 @@ int main() {
         static_cast<void>(load_obj(non_planar.path()));
     });
 
+    // Whitespace and layout the old stream-based parser accepted: tabs, CRLF line
+    // endings, a comment glued to a number, '+' signs (std::stod/std::stoll
+    // accepted them), and a last line without '\n'.
+    TempObj layout{"layout.obj"};
+    layout.write("v\t0.1 -2.5e-3 1e2\r\nv 1 0 0#comment\r\n\v v +0 1 0 \f\r\n\r\nf +1 2\t-1");
+    const Mesh laid_out = load_obj(layout.path());
+    assert(laid_out.vertices.size() == 3);
+    assert(laid_out.faces.size() == 1);
+    assert((laid_out.faces[0] == Mesh::Face{0, 1, 2}));
+    // Coordinates are bit-identical to std::stod's.
+    assert((laid_out.vertices[0] ==
+            Point3{std::stod("0.1"), std::stod("-2.5e-3"), std::stod("1e2")}));
+    assert((laid_out.vertices[2] == Point3{0.0, 1.0, 0.0}));
+
+    TempObj empty{"empty.obj"};
+    empty.write("");
+    const Mesh empty_mesh = load_obj(empty.path());
+    assert(empty_mesh.vertices.empty() && empty_mesh.faces.empty());
+
+    // Rejected as before. "1e-400" underflows: std::stod reported ERANGE as an
+    // error, and the parser keeps that. A bad fifth coordinate is reported even
+    // though the count is wrong too.
+    for (const std::string& contents : {
+             std::string{"v 0 0 0\nv 1 0 0\nv 0 1 0\nf +-1 2 3\n"},
+             std::string{"v 0 0 0\nv 1 0 0\nv 0 1 0\nf + 2 3\n"},
+             std::string{"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1x 2 3\n"},
+             std::string{"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 99999999999999999999 2 3\n"},
+             std::string{"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1/2 2/1 3/1\n"},
+             std::string{"v 0 0 1e-400\n"},
+             std::string{"v 0 0 0 1 x\n"},
+             std::string{"v 0 0 0.5.5\n"},
+             std::string{"v 0 0\n"},
+         }) {
+        TempObj rejected{"rejected.obj"};
+        rejected.write(contents);
+        assert_throws<std::invalid_argument>([&] {
+            static_cast<void>(load_obj(rejected.path()));
+        });
+    }
+
     assert_throws<std::runtime_error>([&] {
         static_cast<void>(load_obj(valid.path().string() + ".missing"));
     });
