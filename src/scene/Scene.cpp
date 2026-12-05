@@ -112,8 +112,8 @@ void Scene::append_triangles(std::span<const Triangle> triangles) {
     }
 }
 
-void Scene::build_bvh(std::uint32_t max_leaf_size) {
-    bvh_.build(geometry(), max_leaf_size);
+void Scene::build_bvh(std::uint32_t max_leaf_size, int threads) {
+    bvh_.build(geometry(), max_leaf_size, threads);
     has_bvh_ = true;
 }
 

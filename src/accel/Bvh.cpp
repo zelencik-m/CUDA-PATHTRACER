@@ -4,6 +4,7 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <future>
 #include <limits>
 #include <stdexcept>
 
@@ -56,6 +57,32 @@ constexpr std::uint32_t sah_bin_count = 16;
 constexpr double sah_traversal_cost = 1.0;
 constexpr double sah_intersection_cost = 1.0;
 
+// Subtrees with fewer primitives are always built serially: starting a
+// thread (~tens of µs) would cost more than it saves.
+constexpr std::uint32_t parallel_min_primitives = 4096;
+
+// Appends a subtree that was built into its own array (local index 0 is the
+// subtree's root) to `nodes`, where the root goes into the existing slot
+// nodes[slot]. Local index k >= 1 becomes nodes.size() + k - 1, so interior
+// nodes' child indices shift by that offset; leaves index primitives, which
+// were shared, and stay. Appending the left subtree, then the right one,
+// gives exactly the layout of the serial build, which appends a node's whole
+// left subtree before starting on its right one.
+void append_subtree(std::vector<BvhNode>& nodes, std::uint32_t slot,
+                    const std::vector<BvhNode>& subtree) {
+    const auto offset = static_cast<std::uint32_t>(nodes.size() - 1);
+    const auto relocate = [offset](BvhNode node) {
+        if (!node.is_leaf()) {
+            node.first_or_left += offset;
+        }
+        return node;
+    };
+    nodes[slot] = relocate(subtree[0]);
+    for (std::size_t k = 1; k < subtree.size(); ++k) {
+        nodes.push_back(relocate(subtree[k]));
+    }
+}
+
 int ceil_log2(std::uint32_t n) {
     int result = 0;
     while ((std::uint64_t{1} << result) < n) {
@@ -73,9 +100,13 @@ std::uint32_t sah_bin(double centroid, double min, double scale) {
 
 }  // namespace
 
-void Bvh::build(const GeometryView& geometry, std::uint32_t max_leaf_size) {
+void Bvh::build(const GeometryView& geometry, std::uint32_t max_leaf_size,
+                int threads) {
     if (max_leaf_size == 0) {
         throw std::invalid_argument("BVH max_leaf_size must be positive");
+    }
+    if (threads <= 0) {
+        throw std::invalid_argument("BVH build threads must be positive");
     }
 
     nodes_.clear();
@@ -116,7 +147,15 @@ void Bvh::build(const GeometryView& geometry, std::uint32_t max_leaf_size) {
         .first_or_left = 0,
         .count = static_cast<std::uint32_t>(build_primitives.size()),
     });
-    subdivide(0, build_primitives, 1);
+    // Splitting k levels in parallel gives 2^k subtrees: twice the thread
+    // count, so a thread that finishes a small subtree early (SAH trees are
+    // unbalanced) is not left idle while one large subtree runs alone.
+    const int parallel_levels =
+        threads > 1 ? ceil_log2(static_cast<std::uint32_t>(threads)) + 1 : 0;
+    BuildStats stats;
+    subdivide(nodes_, 0, build_primitives, 1, parallel_levels, stats);
+    leaf_count_ = stats.leaf_count;
+    max_depth_ = stats.max_depth;
 
     if (max_depth_ > bvh_max_depth) {
         throw std::runtime_error("BVH is deeper than the traversal stack");
@@ -128,11 +167,12 @@ void Bvh::build(const GeometryView& geometry, std::uint32_t max_leaf_size) {
     }
 }
 
-void Bvh::subdivide(std::uint32_t node_index,
-                    std::vector<BuildPrimitive>& primitives, int depth) {
-    // No references into nodes_: push_back below may reallocate.
-    const std::uint32_t first = nodes_[node_index].first_or_left;
-    const std::uint32_t count = nodes_[node_index].count;
+void Bvh::subdivide(std::vector<BvhNode>& nodes, std::uint32_t node_index,
+                    std::vector<BuildPrimitive>& primitives, int depth,
+                    int parallel_levels, BuildStats& stats) const {
+    // No references into nodes: push_back below may reallocate.
+    const std::uint32_t first = nodes[node_index].first_or_left;
+    const std::uint32_t count = nodes[node_index].count;
 
     Aabb bounds;
     Aabb centroid_bounds;
@@ -141,14 +181,14 @@ void Bvh::subdivide(std::uint32_t node_index,
         centroid_bounds.expand(primitives[i].centroid);
     }
     // The build works on exact double boxes; only the stored copy is rounded.
-    nodes_[node_index].set_bounds(bounds);
-    max_depth_ = std::max(max_depth_, depth);
+    nodes[node_index].set_bounds(bounds);
+    stats.max_depth = std::max(stats.max_depth, depth);
 
     const std::size_t axis = centroid_bounds.longest_axis();
     const double extent = centroid_bounds.extent(axis);
     // Coincident centroids cannot be split.
     if (count == 1 || extent == 0.0) {
-        ++leaf_count_;
+        ++stats.leaf_count;
         return;
     }
 
@@ -212,7 +252,7 @@ void Bvh::subdivide(std::uint32_t node_index,
         // leaf when testing all their primitives is cheaper than splitting.
         const double leaf_cost = sah_intersection_cost * count * node_area;
         if (count <= max_leaf_size_ && leaf_cost <= best_cost) {
-            ++leaf_count_;
+            ++stats.leaf_count;
             return;
         }
 
@@ -229,7 +269,7 @@ void Bvh::subdivide(std::uint32_t node_index,
     // primitives on both sides (for example non-finite costs).
     if (split == 0 || split == count) {
         if (count <= max_leaf_size_) {
-            ++leaf_count_;
+            ++stats.leaf_count;
             return;
         }
         split = count / 2;
@@ -239,14 +279,38 @@ void Bvh::subdivide(std::uint32_t node_index,
                          });
     }
 
-    const auto left = static_cast<std::uint32_t>(nodes_.size());
-    nodes_.push_back(BvhNode{.first_or_left = first, .count = split});
-    nodes_.push_back(BvhNode{.first_or_left = first + split, .count = count - split});
-    nodes_[node_index].first_or_left = left;
-    nodes_[node_index].count = 0;
+    const auto left = static_cast<std::uint32_t>(nodes.size());
+    nodes.push_back(BvhNode{.first_or_left = first, .count = split});
+    nodes.push_back(BvhNode{.first_or_left = first + split, .count = count - split});
+    nodes[node_index].first_or_left = left;
+    nodes[node_index].count = 0;
 
-    subdivide(left, primitives, depth + 1);
-    subdivide(left + 1, primitives, depth + 1);
+    if (parallel_levels == 0 || count < parallel_min_primitives) {
+        subdivide(nodes, left, primitives, depth + 1, 0, stats);
+        subdivide(nodes, left + 1, primitives, depth + 1, 0, stats);
+        return;
+    }
+
+    // The children own disjoint primitive ranges, [first, first + split) and
+    // [first + split, first + count), so they can be partitioned concurrently
+    // without locks. Everything else a child writes is its own: a node array
+    // (it cannot push_back into `nodes` while the other child does) and stats.
+    std::vector<BvhNode> left_nodes{nodes[left]};
+    std::vector<BvhNode> right_nodes{nodes[left + 1]};
+    BuildStats left_stats;
+    BuildStats right_stats;
+    // A std::async future waits in its destructor, so if the right subtree
+    // throws, the left task finishes before the locals it uses are destroyed.
+    std::future<void> left_task = std::async(std::launch::async, [&] {
+        subdivide(left_nodes, 0, primitives, depth + 1, parallel_levels - 1, left_stats);
+    });
+    subdivide(right_nodes, 0, primitives, depth + 1, parallel_levels - 1, right_stats);
+    left_task.get();
+
+    append_subtree(nodes, left, left_nodes);
+    append_subtree(nodes, left + 1, right_nodes);
+    stats.leaf_count += left_stats.leaf_count + right_stats.leaf_count;
+    stats.max_depth = std::max({stats.max_depth, left_stats.max_depth, right_stats.max_depth});
 }
 
 HitRecord Bvh::intersect(const GeometryView& geometry,

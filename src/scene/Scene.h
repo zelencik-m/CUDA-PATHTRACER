@@ -34,7 +34,8 @@ public:
     void add_mesh(const Mesh& mesh, MaterialId material_id);
 
     // Call after the last add_*.
-    void build_bvh(std::uint32_t max_leaf_size = 4);
+    // threads > 1 builds subtrees near the root in parallel; same BVH.
+    void build_bvh(std::uint32_t max_leaf_size = 4, int threads = 1);
     [[nodiscard]] bool has_bvh() const noexcept;
     [[nodiscard]] const Bvh& bvh() const noexcept;
 
