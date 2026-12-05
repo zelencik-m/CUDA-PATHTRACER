@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <limits>
@@ -15,8 +16,21 @@ struct Aabb {
     std::array<double, 3> min{infinity, infinity, infinity};
     std::array<double, 3> max{-infinity, -infinity, -infinity};
 
-    void expand(const Point3& point) noexcept;
-    void expand(const Aabb& other) noexcept;
+    // Inline: the BVH builder calls these several times per primitive per tree
+    // level. std::min(a, b) is `b < a ? b : a`, the same result as the old
+    // `if (b < a) a = b;`, NaN included, and compiles to branchless fmin/fmax.
+    void expand(const Point3& point) noexcept {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            min[axis] = std::min(min[axis], point[axis]);
+            max[axis] = std::max(max[axis], point[axis]);
+        }
+    }
+    void expand(const Aabb& other) noexcept {
+        for (std::size_t axis = 0; axis < 3; ++axis) {
+            min[axis] = std::min(min[axis], other.min[axis]);
+            max[axis] = std::max(max[axis], other.max[axis]);
+        }
+    }
 
     [[nodiscard]] bool empty() const noexcept;
     [[nodiscard]] bool contains(const Aabb& other) const noexcept;
