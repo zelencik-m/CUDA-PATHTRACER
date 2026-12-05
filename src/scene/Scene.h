@@ -57,6 +57,9 @@ public:
 
 private:
     void check_material(MaterialId material_id) const;
+    // Appends to triangles_ and triangle_transforms_ together; on an exception
+    // both are left unchanged.
+    void append_triangles(std::span<const Triangle> triangles);
     void geometry_changed() noexcept;
 
     std::vector<Material> materials_;

@@ -3,6 +3,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 namespace pathtracer {
@@ -41,8 +42,8 @@ void Scene::add_sphere(const Point3& center, double radius, MaterialId material_
 void Scene::add_triangle(const Point3& a, const Point3& b, const Point3& c,
                          MaterialId material_id) {
     check_material(material_id);
-    triangles_.push_back(make_triangle(a, b, c, material_id));
-    triangle_transforms_.push_back(make_triangle_transform(triangles_.back()));
+    const Triangle triangle = make_triangle(a, b, c, material_id);
+    append_triangles({&triangle, 1});
     geometry_changed();
 }
 
@@ -76,12 +77,23 @@ void Scene::add_mesh(const Mesh& mesh, MaterialId material_id) {
         }
     }
 
-    triangles_.insert(triangles_.end(), triangles.begin(), triangles.end());
-    triangle_transforms_.reserve(triangles_.size());
+    append_triangles(triangles);
+    geometry_changed();
+}
+
+static_assert(std::is_trivially_copyable_v<Triangle>);
+static_assert(std::is_trivially_copyable_v<TriangleTransform>);
+
+void Scene::append_triangles(std::span<const Triangle> triangles) {
+    // Both reserves can throw; nothing after them can (no reallocation, and
+    // both element types are trivially copyable). So on failure neither array
+    // has changed, and they never differ in size.
+    triangles_.reserve(triangles_.size() + triangles.size());
+    triangle_transforms_.reserve(triangle_transforms_.size() + triangles.size());
     for (const Triangle& triangle : triangles) {
+        triangles_.push_back(triangle);
         triangle_transforms_.push_back(make_triangle_transform(triangle));
     }
-    geometry_changed();
 }
 
 void Scene::build_bvh(std::uint32_t max_leaf_size) {
