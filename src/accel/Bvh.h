@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -12,16 +13,28 @@
 
 namespace pathtracer {
 
+// Nearest float at or below / at or above `value`. A plain cast rounds to the
+// nearest float, which may lie on the wrong side.
+[[nodiscard]] float round_down_to_float(double value) noexcept;
+[[nodiscard]] float round_up_to_float(double value) noexcept;
+
+// 32 bytes, so a 128-byte cache line holds four nodes (56 with double bounds).
+// Bounds are stored as floats rounded outward: the box always contains the
+// exact one, so traversal can only visit extra nodes, never miss geometry.
 struct BvhNode {
-    Aabb bounds;
+    std::array<float, 3> min{};
     // Leaf: first primitive index. Interior: left child; right child is left + 1.
     std::uint32_t first_or_left{0};
+    std::array<float, 3> max{};
     // 0 for interior nodes.
     std::uint32_t count{0};
 
+    void set_bounds(const Aabb& box) noexcept;
+    // Exact: every float is a double.
+    [[nodiscard]] Aabb bounds() const noexcept;
     [[nodiscard]] bool is_leaf() const noexcept { return count > 0; }
 };
-static_assert(sizeof(BvhNode) == 56);
+static_assert(sizeof(BvhNode) == 32);
 
 // Traversal stack size; deeper trees are rejected by build().
 inline constexpr int bvh_max_depth = 64;

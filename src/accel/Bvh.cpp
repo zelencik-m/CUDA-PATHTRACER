@@ -3,10 +3,41 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 
 namespace pathtracer {
+
+float round_down_to_float(double value) noexcept {
+    const float rounded = static_cast<float>(value);
+    return rounded > value
+        ? std::nextafter(rounded, -std::numeric_limits<float>::infinity())
+        : rounded;
+}
+
+float round_up_to_float(double value) noexcept {
+    const float rounded = static_cast<float>(value);
+    return rounded < value
+        ? std::nextafter(rounded, std::numeric_limits<float>::infinity())
+        : rounded;
+}
+
+void BvhNode::set_bounds(const Aabb& box) noexcept {
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        min[axis] = round_down_to_float(box.min[axis]);
+        max[axis] = round_up_to_float(box.max[axis]);
+    }
+}
+
+Aabb BvhNode::bounds() const noexcept {
+    Aabb box;
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        box.min[axis] = min[axis];
+        box.max[axis] = max[axis];
+    }
+    return box;
+}
 
 struct Bvh::BuildPrimitive {
     Aabb bounds;
@@ -82,7 +113,6 @@ void Bvh::build(const GeometryView& geometry, std::uint32_t max_leaf_size) {
     // Upper bound on node count: 2N - 1.
     nodes_.reserve(2 * build_primitives.size() - 1);
     nodes_.push_back(BvhNode{
-        .bounds = {},
         .first_or_left = 0,
         .count = static_cast<std::uint32_t>(build_primitives.size()),
     });
@@ -110,7 +140,8 @@ void Bvh::subdivide(std::uint32_t node_index,
         bounds.expand(primitives[i].bounds);
         centroid_bounds.expand(primitives[i].centroid);
     }
-    nodes_[node_index].bounds = bounds;
+    // The build works on exact double boxes; only the stored copy is rounded.
+    nodes_[node_index].set_bounds(bounds);
     max_depth_ = std::max(max_depth_, depth);
 
     const std::size_t axis = centroid_bounds.longest_axis();
@@ -209,9 +240,8 @@ void Bvh::subdivide(std::uint32_t node_index,
     }
 
     const auto left = static_cast<std::uint32_t>(nodes_.size());
-    nodes_.push_back(BvhNode{.bounds = {}, .first_or_left = first, .count = split});
-    nodes_.push_back(BvhNode{
-        .bounds = {}, .first_or_left = first + split, .count = count - split});
+    nodes_.push_back(BvhNode{.first_or_left = first, .count = split});
+    nodes_.push_back(BvhNode{.first_or_left = first + split, .count = count - split});
     nodes_[node_index].first_or_left = left;
     nodes_[node_index].count = 0;
 
@@ -234,7 +264,7 @@ HitRecord Bvh::intersect(const GeometryView& geometry,
     std::uint64_t aabb_tests = 1;
     std::uint64_t primitive_tests = 0;
 
-    const double t_root = intersect_aabb(nodes_[0].bounds, inv, t_min, t_max);
+    const double t_root = intersect_aabb(nodes_[0], inv, t_min, t_max);
     if (t_root == Aabb::infinity) {
         counters += TraversalCounters{.aabb_tests = aabb_tests, .primitive_tests = 0};
         return {};
@@ -279,8 +309,8 @@ HitRecord Bvh::intersect(const GeometryView& geometry,
 
         const std::uint32_t left = node.first_or_left;
         const std::uint32_t right = left + 1;
-        const double t_left = intersect_aabb(nodes_[left].bounds, inv, t_min, t_max);
-        const double t_right = intersect_aabb(nodes_[right].bounds, inv, t_min, t_max);
+        const double t_left = intersect_aabb(nodes_[left], inv, t_min, t_max);
+        const double t_right = intersect_aabb(nodes_[right], inv, t_min, t_max);
         aabb_tests += 2;
 
         const bool hit_left = t_left != Aabb::infinity;

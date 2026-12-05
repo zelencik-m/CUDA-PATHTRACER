@@ -102,6 +102,13 @@ bool same_box(const Aabb& lhs, const Aabb& rhs) {
     return lhs.min == rhs.min && lhs.max == rhs.max;
 }
 
+// The box a BvhNode stores for `box`: rounded outward to floats.
+Aabb stored(const Aabb& box) {
+    BvhNode node;
+    node.set_bounds(box);
+    return node.bounds();
+}
+
 // Checks the structural invariants of a built tree.
 void validate(const Bvh& bvh, const Objects& objects) {
     const std::size_t total = objects.size();
@@ -142,12 +149,14 @@ void validate(const Bvh& bvh, const Objects& objects) {
             // Children follow their parent, so no cycles.
             const std::size_t left = node.first_or_left;
             assert(left > i && left + 1 < nodes.size());
-            assert(node.bounds.contains(nodes[left].bounds));
-            assert(node.bounds.contains(nodes[left + 1].bounds));
-            // Interior bounds are the union of the children.
-            Aabb children = nodes[left].bounds;
-            children.expand(nodes[left + 1].bounds);
-            assert(same_box(node.bounds, children));
+            assert(node.bounds().contains(nodes[left].bounds()));
+            assert(node.bounds().contains(nodes[left + 1].bounds()));
+            // Interior bounds are the union of the children. Exact even after
+            // rounding: rounding outward preserves order, so it commutes with
+            // min and max.
+            Aabb children = nodes[left].bounds();
+            children.expand(nodes[left + 1].bounds());
+            assert(same_box(node.bounds(), children));
             walk(left, depth + 1);
             walk(left + 1, depth + 1);
             return;
@@ -159,13 +168,13 @@ void validate(const Bvh& bvh, const Objects& objects) {
         for (std::uint32_t r = node.first_or_left; r < node.first_or_left + node.count; ++r) {
             ++ref_seen[r];
             const Aabb bounds = primitive_bounds(objects.view(), refs[r]);
-            assert(node.bounds.contains(bounds));
+            assert(node.bounds().contains(bounds));
             leaf_union.expand(bounds);
             const Point3 c = bounds.centroid();
             centroids.insert({c.x(), c.y(), c.z()});
         }
-        // Leaf bounds are the union of their primitives.
-        assert(same_box(node.bounds, leaf_union));
+        // Leaf bounds are the union of their primitives, rounded outward.
+        assert(same_box(node.bounds(), stored(leaf_union)));
         // Oversized leaves only for coincident centroids.
         assert(node.count <= bvh.max_leaf_size() || centroids.size() == 1);
     };
@@ -233,6 +242,57 @@ int ceil_log2(std::size_t n) {
     return result;
 }
 
+// Rounding must land on the correct side and be as tight as possible: the
+// next float inward is already on the wrong side.
+void check_rounding(double value) {
+    constexpr float inf = std::numeric_limits<float>::infinity();
+    const float down = round_down_to_float(value);
+    const float up = round_up_to_float(value);
+    assert(down <= value && up >= value);
+    assert(std::nextafter(down, inf) > value);
+    assert(std::nextafter(up, -inf) < value);
+    if (static_cast<double>(static_cast<float>(value)) == value) {
+        assert(down == value && up == value);   // exact floats stay put
+    } else {
+        assert(std::nextafter(down, inf) == up);  // one float step apart
+    }
+}
+
+void test_round_to_float() {
+    for (const double value : {0.0, 1.0, -1.0, 0.5, 0.1, -0.1, 1.0 / 3.0, -2.0 / 3.0,
+                               1e-30, -1e-30, 123456.789, -98765.4321, 3.0e38}) {
+        check_rounding(value);
+    }
+    std::mt19937 rng{11};
+    std::uniform_real_distribution<double> uniform{-1000.0, 1000.0};
+    for (int i = 0; i < 10000; ++i) {
+        check_rounding(uniform(rng));
+    }
+
+    // Beyond the float range and infinities.
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    constexpr float float_max = std::numeric_limits<float>::max();
+    assert(round_down_to_float(1e300) == float_max && round_up_to_float(1e300) == inf);
+    assert(round_down_to_float(-1e300) == -inf && round_up_to_float(-1e300) == -float_max);
+    assert(round_down_to_float(inf) == inf && round_up_to_float(-inf) == -inf);
+}
+
+void test_node_bounds() {
+    Aabb box;
+    box.expand(Point3{0.1, -0.2, 1.0 / 3.0});
+    box.expand(Point3{0.7, 0.3, 2.0});
+    BvhNode node;
+    node.set_bounds(box);
+    const Aabb rounded = node.bounds();
+    assert(rounded.contains(box));
+    for (std::size_t axis = 0; axis < 3; ++axis) {
+        assert(rounded.min[axis] == round_down_to_float(box.min[axis]));
+        assert(rounded.max[axis] == round_up_to_float(box.max[axis]));
+    }
+    // Exactly representable bounds (2.0) are kept as they are.
+    assert(rounded.max[2] == 2.0);
+}
+
 void test_empty() {
     const Objects objects;
     Bvh bvh;
@@ -247,7 +307,7 @@ void test_single_sphere() {
     bvh.build(objects.view());
     assert(bvh.nodes().size() == 1);
     assert(bvh.nodes()[0].is_leaf() && bvh.nodes()[0].count == 1);
-    assert(same_box(bvh.nodes()[0].bounds, sphere_bounds(objects.spheres[0])));
+    assert(same_box(bvh.nodes()[0].bounds(), stored(sphere_bounds(objects.spheres[0]))));
     assert(bvh.max_depth() == 1);
     validate(bvh, objects);
 }
@@ -317,7 +377,7 @@ void test_sah_isolates_outlier() {
     assert(!root.is_leaf());
     const BvhNode& right = bvh.nodes()[root.first_or_left + 1];
     assert(right.is_leaf() && right.count == 1);
-    assert(same_box(right.bounds, sphere_bounds(objects.spheres[9])));
+    assert(same_box(right.bounds(), stored(sphere_bounds(objects.spheres[9]))));
 }
 
 void test_depth_limit() {
@@ -347,7 +407,7 @@ void test_deterministic_and_rebuild() {
     for (std::size_t i = 0; i < first.nodes().size(); ++i) {
         const BvhNode& a = first.nodes()[i];
         const BvhNode& b = second.nodes()[i];
-        assert(same_box(a.bounds, b.bounds));
+        assert(same_box(a.bounds(), b.bounds()));
         assert(a.first_or_left == b.first_or_left && a.count == b.count);
     }
     for (std::size_t i = 0; i < first.primitives().size(); ++i) {
@@ -489,6 +549,8 @@ void test_invalid_leaf_size() {
 }  // namespace
 
 int main() {
+    test_round_to_float();
+    test_node_bounds();
     test_empty();
     test_single_sphere();
     test_leaf_threshold();
