@@ -93,7 +93,7 @@ void validate_convex_planar_face(const std::vector<Point3>& vertices,
                                  const std::filesystem::path& path,
                                  std::size_t line_number) {
     if (polygon.size() == 3) {
-        return;  // TriangleMesh performs the exact degeneracy check.
+        return;  // Scene::add_mesh performs the exact degeneracy check.
     }
 
     Vec3 newell{};
@@ -163,14 +163,14 @@ void validate_convex_planar_face(const std::vector<Point3>& vertices,
 
 }  // namespace
 
-TriangleMesh load_obj(const std::filesystem::path& path, MaterialId material_id) {
+Mesh load_obj(const std::filesystem::path& path) {
     std::ifstream input(path);
     if (!input) {
         throw std::runtime_error("could not open OBJ file: " + path.string());
     }
 
     std::vector<Point3> vertices;
-    std::vector<TriangleMesh::Face> faces;
+    std::vector<Mesh::Face> faces;
     std::size_t texcoord_count = 0;
     std::size_t normal_count = 0;
     std::string line;
@@ -247,11 +247,7 @@ TriangleMesh load_obj(const std::filesystem::path& path, MaterialId material_id)
     if (input.bad()) {
         throw std::runtime_error("error while reading OBJ file: " + path.string());
     }
-    try {
-        return TriangleMesh{std::move(vertices), std::move(faces), material_id};
-    } catch (const std::invalid_argument& error) {
-        throw std::invalid_argument(path.string() + ": invalid mesh: " + error.what());
-    }
+    return Mesh{.vertices = std::move(vertices), .faces = std::move(faces)};
 }
 
 }  // namespace pathtracer

@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "geometry/Sphere.h"
-#include "geometry/TriangleMesh.h"
+#include "geometry/Mesh.h"
 #include "materials/Dielectric.h"
 #include "materials/Emission.h"
 #include "materials/Lambertian.h"
@@ -92,11 +92,11 @@ void test_rejects_invalid_thread_count() {
 Scene test_scene() {
     Scene scene;
     const auto grey = scene.add_material(Lambertian{Color{0.5, 0.5, 0.5}});
-    scene.add_hittable(Sphere{Point3{0, -100.5, -1}, 100.0, grey});
-    scene.add_hittable(TriangleMesh{
+    scene.add_sphere(Point3{0, -100.5, -1}, 100.0, grey);
+    scene.add_mesh(Mesh{
         {Point3{-1, -0.5, -2}, Point3{1, -0.5, -2}, Point3{1, 1, -2}, Point3{-1, 1, -2}},
-        {{0, 1, 2}, {0, 2, 3}},
-        grey});
+        {{0, 1, 2}, {0, 2, 3}}},
+        grey);
     return scene;
 }
 
@@ -108,15 +108,15 @@ Scene mixed_scene() {
     const auto metal = scene.add_material(Metal{Color{0.8, 0.6, 0.2}});
     const auto glass = scene.add_material(Dielectric{1.5});
     const auto light = scene.add_material(Emission{Color{4, 4, 4}});
-    scene.add_hittable(Sphere{Point3{0, -100.5, -1}, 100.0, grey});
-    scene.add_hittable(Sphere{Point3{-0.6, 0, -1.2}, 0.4, metal});
-    scene.add_hittable(Sphere{Point3{0.6, 0, -1.2}, 0.4, glass});
-    scene.add_hittable(Sphere{Point3{0, 0.1, -2}, 0.5, grey});
-    scene.add_hittable(TriangleMesh{
+    scene.add_sphere(Point3{0, -100.5, -1}, 100.0, grey);
+    scene.add_sphere(Point3{-0.6, 0, -1.2}, 0.4, metal);
+    scene.add_sphere(Point3{0.6, 0, -1.2}, 0.4, glass);
+    scene.add_sphere(Point3{0, 0.1, -2}, 0.5, grey);
+    scene.add_mesh(Mesh{
         {Point3{-0.5, 1.2, -1.5}, Point3{0.5, 1.2, -1.5}, Point3{0.5, 1.2, -0.8},
          Point3{-0.5, 1.2, -0.8}},
-        {{0, 2, 1}, {0, 3, 2}},
-        light});
+        {{0, 2, 1}, {0, 3, 2}}},
+        light);
     return scene;
 }
 

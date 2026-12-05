@@ -58,4 +58,11 @@ private:
     std::uint64_t increment_;  // always odd, required for the full 2^64 period
 };
 
+inline Sampler Sampler::for_sample(
+    std::uint32_t seed, std::uint32_t pixel_index, std::uint32_t sample_index) noexcept {
+    // Unique per (pixel, sample). Widen before shifting: a 32-bit << 32 is undefined.
+    const std::uint64_t key = (std::uint64_t{pixel_index} << 32u) | sample_index;
+    return Sampler{mix64(key ^ mix64(seed))};
+}
+
 }  // namespace pathtracer

@@ -8,7 +8,9 @@
 #include <string>
 #include <variant>
 
-#include "geometry/TriangleMesh.h"
+#include "geometry/Sphere.h"
+#include "geometry/Triangle.h"
+#include "geometry/TriangleTransform.h"
 #include "materials/Dielectric.h"
 #include "materials/Emission.h"
 #include "materials/Lambertian.h"
@@ -80,6 +82,23 @@ const std::string valid_scene = R"json({
   ]
 })json";
 
+// The valid scene has one object of each type; all but the sphere are a
+// single triangle. Object 0 is the sphere, objects 1-3 are triangles 0-2.
+pathtracer::HitRecord object_hit(const pathtracer::Scene& scene, std::size_t object,
+                                 const pathtracer::Ray& ray) {
+    if (object == 0) {
+        const pathtracer::Sphere& sphere = scene.spheres()[0];
+        const double t = pathtracer::intersect_sphere(sphere, ray, 0.001, 100);
+        return t == pathtracer::no_hit ? pathtracer::HitRecord{}
+                                       : pathtracer::sphere_hit_record(sphere, ray, t);
+    }
+    const pathtracer::Triangle& triangle = scene.triangles()[object - 1];
+    const double t = pathtracer::intersect_triangle(
+        pathtracer::make_triangle_transform(triangle), ray, 0.001, 100);
+    return t == pathtracer::no_hit ? pathtracer::HitRecord{}
+                                   : pathtracer::triangle_hit_record(triangle, ray, t);
+}
+
 }  // namespace
 
 int main() {
@@ -89,10 +108,8 @@ int main() {
     file.write(valid_scene);
 
     LoadedScene loaded = load_scene(file.path());
-    assert(loaded.scene.hittables().size() == 4);
-    const auto* loaded_obj = dynamic_cast<const TriangleMesh*>(
-        loaded.scene.hittables().back().get());
-    assert(loaded_obj != nullptr && loaded_obj->faces().size() == 1);
+    assert(loaded.scene.object_count() == 4);
+    assert(loaded.scene.spheres().size() == 1 && loaded.scene.triangles().size() == 3);
     assert(loaded.camera.camera_position == Point3(0, 0, 0));
     assert(loaded.camera.camera_target == Point3(0, 0, -1));
     assert(loaded.camera.vertical_fov_degrees == 60);
@@ -101,7 +118,7 @@ int main() {
     assert(std::holds_alternative<Dielectric>(loaded.scene.material(2)));
     assert(std::get<Emission>(loaded.scene.material(3)).radiance == Color(6, 0, 2));
     assert(std::get<Lambertian>(loaded.scene.material(
-        loaded.scene.hittables().front()->material_id())).albedo == Color(0.8, 0.4, 0.2));
+        loaded.scene.spheres()[0].material_id)).albedo == Color(0.8, 0.4, 0.2));
 
     // Each object gets its own offset. Compare intersections against the
     // original geometry with a correspondingly translated ray.
@@ -116,33 +133,24 @@ int main() {
     }
     file.write(positioned_scene);
     const LoadedScene positioned = load_scene(file.path());
-    const Hittable* originals[] = {loaded.scene.hittables()[0].get(),
-        loaded.scene.hittables()[1].get(), loaded.scene.hittables()[2].get(),
-        loaded.scene.hittables()[3].get()};
-    const Hittable* translated[] = {positioned.scene.hittables()[0].get(),
-        positioned.scene.hittables()[1].get(), positioned.scene.hittables()[2].get(),
-        positioned.scene.hittables()[3].get()};
     for (std::size_t i = 0; i < 4; ++i) {
-        const auto before = originals[i]->intersect(Ray{{0, 0, 0}, {0, 0, -1}}, 0.001, 100);
-        const auto after = translated[i]->intersect(Ray{offsets[i], {0, 0, -1}}, 0.001, 100);
+        const auto before = object_hit(loaded.scene, i, Ray{{0, 0, 0}, {0, 0, -1}});
+        const auto after = object_hit(positioned.scene, i, Ray{offsets[i], {0, 0, -1}});
         assert(before.hit && after.hit);
         assert(std::abs(before.t - after.t) < 1e-12);
         assert(after.point == before.point + offsets[i]);
         assert(after.normal == before.normal);
         assert(after.material_id == before.material_id);
         assert(after.front_face == before.front_face);
-        assert(!translated[i]->intersect(Ray{{0, 0, 0}, {0, 0, -1}}, 0.001, 100).hit);
+        assert(!object_hit(positioned.scene, i, Ray{{0, 0, 0}, {0, 0, -1}}).hit);
     }
-    for (std::size_t i = 0; i < 2; ++i) {
-        const auto* before = dynamic_cast<const TriangleMesh*>(
-            loaded.scene.hittables()[i + 2].get());
-        const auto* after = dynamic_cast<const TriangleMesh*>(
-            positioned.scene.hittables()[i + 2].get());
-        assert(before != nullptr && after != nullptr);
-        assert(after->faces() == before->faces());
-        for (std::size_t v = 0; v < before->vertices().size(); ++v) {
-            assert(after->vertices()[v] == before->vertices()[v] + offsets[i + 2]);
-        }
+    // Mesh and OBJ vertices are translated exactly.
+    for (std::size_t i = 1; i < 3; ++i) {
+        const Triangle& before = loaded.scene.triangles()[i];
+        const Triangle& after = positioned.scene.triangles()[i];
+        assert(after.a == before.a + offsets[i + 1]);
+        assert(after.b == before.b + offsets[i + 1]);
+        assert(after.c == before.c + offsets[i + 1]);
     }
 
     // Explicit zero offsets must agree with omitted positions.
@@ -153,13 +161,10 @@ int main() {
     }
     file.write(zero_scene);
     const LoadedScene zero = load_scene(file.path());
-    const Hittable* unchanged[] = {zero.scene.hittables()[0].get(),
-        zero.scene.hittables()[1].get(), zero.scene.hittables()[2].get(),
-        zero.scene.hittables()[3].get()};
     for (std::size_t i = 0; i < 4; ++i) {
         const Ray ray{{0, 0, 0}, {0, 0, -1}};
-        const auto before = originals[i]->intersect(ray, 0.001, 100);
-        const auto after = unchanged[i]->intersect(ray, 0.001, 100);
+        const auto before = object_hit(loaded.scene, i, ray);
+        const auto after = object_hit(zero.scene, i, ray);
         assert(after.hit && after.t == before.t && after.point == before.point);
     }
 

@@ -13,14 +13,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(pathtracer_core
     src/accel/Bvh.cpp
     src/geometry/Aabb.cpp
-    src/geometry/Ray.cpp
     src/geometry/ObjLoader.cpp
-    src/geometry/Sphere.cpp
     src/geometry/Triangle.cpp
-    src/geometry/TriangleIntersection.cpp
-    src/geometry/TriangleMesh.cpp
     src/image/Image.cpp
-    src/math/Vec3.cpp
     src/rendering/Camera.cpp
     src/rendering/PathIntegrator.cpp
     src/rendering/RenderConfig.cpp
@@ -71,9 +66,9 @@ if(BUILD_TESTING)
     add_executable(triangle_tests tests/TriangleTests.cpp)
     target_link_libraries(triangle_tests PRIVATE pathtracer_core)
     add_test(NAME triangle_tests COMMAND triangle_tests)
-    add_executable(triangle_mesh_tests tests/TriangleMeshTests.cpp)
-    target_link_libraries(triangle_mesh_tests PRIVATE pathtracer_core)
-    add_test(NAME triangle_mesh_tests COMMAND triangle_mesh_tests)
+    add_executable(mesh_tests tests/MeshTests.cpp)
+    target_link_libraries(mesh_tests PRIVATE pathtracer_core)
+    add_test(NAME mesh_tests COMMAND mesh_tests)
     add_executable(obj_loader_tests tests/ObjLoaderTests.cpp)
     target_link_libraries(obj_loader_tests PRIVATE pathtracer_core)
     add_test(NAME obj_loader_tests COMMAND obj_loader_tests)

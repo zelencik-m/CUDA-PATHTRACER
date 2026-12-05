@@ -38,11 +38,16 @@ struct RayInv {
 
 // Returns the entry distance clipped to [t_min, t_max], or infinity on a miss.
 // NaN from 0 * inf fails both comparisons and is ignored; <= keeps flat boxes.
+// `Box` is anything with indexable min and max: an Aabb, or a BvhNode, whose
+// float bounds are widened to double so the test itself is the same.
+template <typename Box>
 [[nodiscard]] inline double intersect_aabb(
-    const Aabb& box, const RayInv& ray, double t_min, double t_max) noexcept {
+    const Box& box, const RayInv& ray, double t_min, double t_max) noexcept {
     for (std::size_t axis = 0; axis < 3; ++axis) {
-        const double near_plane = ray.negative[axis] ? box.max[axis] : box.min[axis];
-        const double far_plane = ray.negative[axis] ? box.min[axis] : box.max[axis];
+        const double box_min = box.min[axis];
+        const double box_max = box.max[axis];
+        const double near_plane = ray.negative[axis] ? box_max : box_min;
+        const double far_plane = ray.negative[axis] ? box_min : box_max;
         const double t_near = (near_plane - ray.origin[axis]) * ray.inv_dir[axis];
         const double t_far = (far_plane - ray.origin[axis]) * ray.inv_dir[axis];
         t_min = t_near > t_min ? t_near : t_min;

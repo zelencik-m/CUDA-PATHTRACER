@@ -8,6 +8,7 @@
 #include <string>
 
 #include "geometry/ObjLoader.h"
+#include "scene/Scene.h"
 
 namespace {
 
@@ -70,7 +71,8 @@ void assert_throws(Callable&& callable) {
 
 int main() {
     using namespace pathtracer;
-    constexpr MaterialId material = 7;
+    Scene scene;
+    const MaterialId material = scene.add_material(Lambertian{Color{0.5, 0.5, 0.5}});
     const double infinity = std::numeric_limits<double>::infinity();
 
     // Positive indices, slash forms, comments, ignored scene records, and a
@@ -86,13 +88,13 @@ int main() {
         "vn 0 0 1\n"
         "o square\nusemtl ignored\ns off\n"
         "f 1/1/1 2/2/1 3/3/1 4/4/1 # quad\n");
-    const TriangleMesh quad = load_obj(valid.path(), material);
-    assert(quad.vertices().size() == 4);
-    assert(quad.faces().size() == 2);
-    assert(quad.material_id() == material);
-    assert((quad.faces()[0] == TriangleMesh::Face{0, 1, 2}));
-    assert((quad.faces()[1] == TriangleMesh::Face{0, 2, 3}));
-    const HitRecord quad_hit = quad.intersect(
+    const Mesh quad = load_obj(valid.path());
+    assert(quad.vertices.size() == 4);
+    assert(quad.faces.size() == 2);
+    assert((quad.faces[0] == Mesh::Face{0, 1, 2}));
+    assert((quad.faces[1] == Mesh::Face{0, 2, 3}));
+    scene.add_mesh(quad, material);
+    const HitRecord quad_hit = scene.intersect(
         Ray{Point3{0.0, 0.0, 0.0}, Vec3{0.0, 0.0, -1.0}}, 0.0, infinity);
     assert(quad_hit.hit && quad_hit.t == 2.0);
     assert(quad_hit.material_id == material);
@@ -105,22 +107,24 @@ int main() {
         "v -1 -1 -3\nv 1 -1 -3\nv 0 1 -3\n"
         "vt 0 0\nvn 0 0 1\n"
         "f -3//1 -2/1 -1//1\n");
-    const TriangleMesh triangle = load_obj(negative.path(), material);
-    assert(triangle.vertices().size() == 3 && triangle.faces().size() == 1);
-    const HitRecord triangle_hit = triangle.intersect(
+    const Mesh triangle = load_obj(negative.path());
+    assert(triangle.vertices.size() == 3 && triangle.faces.size() == 1);
+    Scene triangle_scene;
+    triangle_scene.add_mesh(triangle, triangle_scene.add_material(Lambertian{Color{}}));
+    const HitRecord triangle_hit = triangle_scene.intersect(
         Ray{Point3{}, Vec3{0.0, 0.0, -1.0}}, 0.0, infinity);
     assert(triangle_hit.hit && triangle_hit.t == 3.0);
 
     TempObj malformed{"cuda_pathtracer_obj_loader_malformed.obj"};
     malformed.write("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1// 2 3\n");
     assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(malformed.path(), material));
+        static_cast<void>(load_obj(malformed.path()));
     });
 
     TempObj bad_index{"cuda_pathtracer_obj_loader_bad_index.obj"};
     bad_index.write("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 4\n");
     assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(bad_index.path(), material));
+        static_cast<void>(load_obj(bad_index.path()));
     });
 
     for (const std::string& index : {"0", "-4"}) {
@@ -128,36 +132,37 @@ int main() {
         invalid_index.write("v 0 0 0\nv 1 0 0\nv 0 1 0\nf " +
                             index + " 2 3\n");
         assert_throws<std::invalid_argument>([&] {
-            static_cast<void>(load_obj(invalid_index.path(), material));
+            static_cast<void>(load_obj(invalid_index.path()));
         });
     }
 
     TempObj bad_vertex{"cuda_pathtracer_obj_loader_bad_vertex.obj"};
     bad_vertex.write("v 0 nope 0\n");
     assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(bad_vertex.path(), material));
+        static_cast<void>(load_obj(bad_vertex.path()));
     });
 
     for (const std::string& optional_coordinate : {"1e", "1e999"}) {
         TempObj malformed_vertex{"malformed_vertex.obj"};
         malformed_vertex.write("v 0 0 0 " + optional_coordinate + "\n");
         assert_throws<std::invalid_argument>([&] {
-            static_cast<void>(load_obj(malformed_vertex.path(), material));
+            static_cast<void>(load_obj(malformed_vertex.path()));
         });
     }
 
+    // A degenerate triangle parses; the scene rejects it.
     TempObj degenerate{"degenerate_triangle.obj"};
     degenerate.write("v 0 0 0\nv 1 1 1\nv 2 2 2\nf 1 2 3\n");
-    assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(degenerate.path(), material));
-    });
+    const Mesh degenerate_mesh = load_obj(degenerate.path());
+    assert(degenerate_mesh.faces.size() == 1);
+    assert_throws<std::invalid_argument>([&] { scene.add_mesh(degenerate_mesh, material); });
 
     TempObj concave{"cuda_pathtracer_obj_loader_concave.obj"};
     concave.write(
         "v 0 0 0\nv 2 0 0\nv 1 0.5 0\nv 2 2 0\nv 0 2 0\n"
         "f 1 2 3 4 5\n");
     assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(concave.path(), material));
+        static_cast<void>(load_obj(concave.path()));
     });
 
     TempObj star{"cuda_pathtracer_obj_loader_star.obj"};
@@ -166,17 +171,17 @@ int main() {
         "v -0.588 -0.809 0\nv -0.951 0.309 0\n"
         "f 1 3 5 2 4\n");
     assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(star.path(), material));
+        static_cast<void>(load_obj(star.path()));
     });
 
     TempObj non_planar{"non_planar.obj"};
     non_planar.write(
         "v 0 0 0\nv 1 0 0\nv 1 1 0.1\nv 0 1 0\nf 1 2 3 4\n");
     assert_throws<std::invalid_argument>([&] {
-        static_cast<void>(load_obj(non_planar.path(), material));
+        static_cast<void>(load_obj(non_planar.path()));
     });
 
     assert_throws<std::runtime_error>([&] {
-        static_cast<void>(load_obj(valid.path().string() + ".missing", material));
+        static_cast<void>(load_obj(valid.path().string() + ".missing"));
     });
 }

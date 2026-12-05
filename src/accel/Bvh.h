@@ -1,45 +1,55 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <span>
 #include <vector>
 
 #include "accel/TraversalCounters.h"
 #include "geometry/Aabb.h"
-#include "geometry/Hittable.h"
+#include "geometry/Geometry.h"
+#include "rendering/HitRecord.h"
 
 namespace pathtracer {
 
-struct PrimitiveRef {
-    std::uint32_t object{0};
-    std::uint32_t index{0};
-};
+// Nearest float at or below / at or above `value`. A plain cast rounds to the
+// nearest float, which may lie on the wrong side.
+[[nodiscard]] float round_down_to_float(double value) noexcept;
+[[nodiscard]] float round_up_to_float(double value) noexcept;
 
+// 32 bytes, so a 128-byte cache line holds four nodes (56 with double bounds).
+// Bounds are stored as floats rounded outward: the box always contains the
+// exact one, so traversal can only visit extra nodes, never miss geometry.
 struct BvhNode {
-    Aabb bounds;
+    std::array<float, 3> min{};
     // Leaf: first primitive index. Interior: left child; right child is left + 1.
     std::uint32_t first_or_left{0};
+    std::array<float, 3> max{};
     // 0 for interior nodes.
     std::uint32_t count{0};
 
+    void set_bounds(const Aabb& box) noexcept;
+    // Exact: every float is a double.
+    [[nodiscard]] Aabb bounds() const noexcept;
     [[nodiscard]] bool is_leaf() const noexcept { return count > 0; }
 };
-static_assert(sizeof(BvhNode) == 56);
+static_assert(sizeof(BvhNode) == 32);
 
 // Traversal stack size; deeper trees are rejected by build().
 inline constexpr int bvh_max_depth = 64;
 
-// Median-split BVH over the primitives of a list of objects.
+// Binned-SAH BVH over all primitives of a GeometryView.
 class Bvh {
 public:
-    void build(std::span<const std::unique_ptr<Hittable>> objects,
-               std::uint32_t max_leaf_size = 4);
+    // Nodes with more than max_leaf_size primitives are always split (except
+    // for coincident centroids); smaller nodes become leaves when the surface
+    // area heuristic says testing their primitives is cheaper than splitting.
+    void build(const GeometryView& geometry, std::uint32_t max_leaf_size = 4);
 
-    // `objects` must be the list the BVH was built from.
+    // `geometry` must hold the same primitives the BVH was built from.
     [[nodiscard]] HitRecord intersect(
-        std::span<const std::unique_ptr<Hittable>> objects, const Ray& ray,
+        const GeometryView& geometry, const Ray& ray,
         double t_min, double t_max, TraversalCounters& counters) const noexcept;
 
     // nodes()[0] is the root.
@@ -58,7 +68,8 @@ private:
 
     std::vector<BvhNode> nodes_;
     std::vector<PrimitiveRef> primitives_;
-    std::size_t object_count_{0};
+    std::size_t sphere_count_{0};
+    std::size_t triangle_count_{0};
     std::size_t leaf_count_{0};
     int max_depth_{0};
     std::uint32_t max_leaf_size_{4};

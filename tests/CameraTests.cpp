@@ -75,8 +75,8 @@ void test_render_viewpoints() {
     // rays misses the sphere, it returns the non-black sky instead.
     const Color albedo{0.0, 0.0, 0.0};
     const auto material = scene.add_material(Lambertian{albedo});
-    scene.add_hittable(Sphere{Point3{0, 0, -3}, 1, material});
-    scene.add_hittable(Sphere{Point3{0, 0, -6}, 1, material});
+    scene.add_sphere(Point3{0, 0, -3}, 1, material);
+    scene.add_sphere(Point3{0, 0, -6}, 1, material);
     RenderConfig config;
     config.width = config.height = 1;
     config.samples_per_pixel = 1;

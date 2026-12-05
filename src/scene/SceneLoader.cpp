@@ -12,10 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "geometry/Mesh.h"
 #include "geometry/ObjLoader.h"
-#include "geometry/Sphere.h"
-#include "geometry/Triangle.h"
-#include "geometry/TriangleMesh.h"
 #include "materials/Dielectric.h"
 #include "materials/Emission.h"
 #include "materials/Lambertian.h"
@@ -135,14 +133,14 @@ std::vector<Point3> vertices_value(const Json& value, const std::string& where) 
     return vertices;
 }
 
-std::vector<TriangleMesh::Face> faces_value(const Json& value, const std::string& where) {
-    std::vector<TriangleMesh::Face> faces;
+std::vector<Mesh::Face> faces_value(const Json& value, const std::string& where) {
+    std::vector<Mesh::Face> faces;
     for (const Json& vertex_indices : array_value(value, where)) {
         const Array& indices = array_value(vertex_indices, where + " face");
         if (indices.size() != 3) {
             throw std::invalid_argument(where + " faces must contain exactly three indices");
         }
-        TriangleMesh::Face face{};
+        Mesh::Face face{};
         for (std::size_t i = 0; i < face.size(); ++i) {
             const Json& raw = indices[i];
             if (!raw.is_uint64() && (!raw.is_int64() || raw.as_int64() < 0)) {
@@ -219,35 +217,35 @@ LoadedScene load_scene(const std::filesystem::path& path) {
                                   : vector_value(position_field->value(), where + ".position");
         try {
             if (type == "sphere") {
-                loaded.scene.add_hittable(Sphere{
+                loaded.scene.add_sphere(
                     vector_value(required(object, "center", where), where + ".center") + position,
-                    number_value(required(object, "radius", where), where + ".radius"), id});
+                    number_value(required(object, "radius", where), where + ".radius"), id);
             } else if (type == "triangle") {
-                loaded.scene.add_hittable(Triangle{
+                loaded.scene.add_triangle(
                     vector_value(required(object, "a", where), where + ".a") + position,
                     vector_value(required(object, "b", where), where + ".b") + position,
-                    vector_value(required(object, "c", where), where + ".c") + position, id});
+                    vector_value(required(object, "c", where), where + ".c") + position, id);
             } else if (type == "mesh") {
-                auto vertices = vertices_value(required(object, "vertices", where), where + ".vertices");
-                for (Point3& vertex : vertices) vertex += position;
-                loaded.scene.add_hittable(TriangleMesh{
-                    std::move(vertices),
-                    faces_value(required(object, "faces", where), where + ".faces"), id});
+                Mesh mesh{
+                    .vertices = vertices_value(required(object, "vertices", where), where + ".vertices"),
+                    .faces = faces_value(required(object, "faces", where), where + ".faces")};
+                for (Point3& vertex : mesh.vertices) vertex += position;
+                loaded.scene.add_mesh(mesh, id);
             } else if (type == "obj") {
                 std::filesystem::path obj_path{
                     string_value(required(object, "path", where), where + ".path")};
                 if (obj_path.is_relative()) {
                     obj_path = scene_directory / obj_path;
                 }
-                auto mesh = load_obj(obj_path, id);
-                if (position == Vec3{0, 0, 0}) {
-                    loaded.scene.add_hittable(std::move(mesh));
-                } else {
-                    // Meshes are immutable; construct translated geometry once at load time.
-                    auto vertices = mesh.vertices();
-                    for (Point3& vertex : vertices) vertex += position;
-                    loaded.scene.add_hittable(TriangleMesh{
-                        std::move(vertices), mesh.faces(), id});
+                Mesh mesh = load_obj(obj_path);
+                // Skipped at zero: -0.0 + 0.0 would turn -0.0 coordinates into +0.0.
+                if (position != Vec3{0, 0, 0}) {
+                    for (Point3& vertex : mesh.vertices) vertex += position;
+                }
+                try {
+                    loaded.scene.add_mesh(mesh, id);
+                } catch (const std::invalid_argument& error) {
+                    throw std::invalid_argument(obj_path.string() + ": invalid mesh: " + error.what());
                 }
             } else {
                 throw std::invalid_argument("unknown object type '" + type + "'");
