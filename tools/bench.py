@@ -16,7 +16,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench reference            render reference images (once, from good code)
 
 Advanced flags: run --cases A B --repeats N --warmup N --threads N --tile-size N --binary PATH --no-build;
-compare --metric render_s|total_s|process_s|bvh_build_s; profile --spp N --threads N --top N --report FILE --tool ...
+compare --metric render_s|total_s|process_s|scene_load_s|bvh_build_s; profile --spp N --threads N --top N --report FILE --tool ...
 """
 
 import argparse
@@ -1221,9 +1221,10 @@ def main():
     c.add_argument("b", nargs="?", help="after: label or file (default: newest)")
     c.add_argument("--markdown", action="store_true",
                    help="print GitHub-Markdown (plain text) for pasting into notes")
-    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s", "bvh_build_s"],
+    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s", "scene_load_s", "bvh_build_s"],
                    help="render_s: rendering only (default); total_s: load+render+output; "
-                        "process_s: whole program incl. start-up")
+                        "process_s: whole program incl. start-up; "
+                        "scene_load_s / bvh_build_s: the serial setup phases")
     c.set_defaults(func=cmd_compare)
 
     f = sub.add_parser("reference", help="render high-spp reference images")

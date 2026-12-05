@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <functional>
 #include <iostream>
 #include <limits>
@@ -423,6 +424,50 @@ void test_deterministic_and_rebuild() {
     validate(first, Objects{});
 }
 
+void test_parallel_build_matches_serial() {
+    std::mt19937 rng{11};
+    // Over parallel_min_primitives (4096), so the top levels really run in
+    // parallel. The grid adds many equal-sized, regularly spaced triangles.
+    const Objects objects = random_scene(rng, 3000, 3000, 40);
+    assert(objects.view().primitive_count() > 8192);
+
+    for (const std::uint32_t leaf_size : {1u, 4u}) {
+        Bvh serial;
+        serial.build(objects.view(), leaf_size, 1);
+        for (const int threads : {2, 3, 4, 8, 16}) {
+            // Repeated: a race would show up only for some thread timings.
+            for (int repeat = 0; repeat < 3; ++repeat) {
+                Bvh parallel;
+                parallel.build(objects.view(), leaf_size, threads);
+                // Bitwise, not just numerically: the parallel build must visit
+                // primitives in the same order as the serial one. (min/max is
+                // order-dependent for -0.0 vs +0.0, so a different order can
+                // change the bits of a bound without changing its value.)
+                assert(parallel.nodes().size() == serial.nodes().size());
+                assert(std::memcmp(parallel.nodes().data(), serial.nodes().data(),
+                                   serial.nodes().size_bytes()) == 0);
+                assert(parallel.primitives().size() == serial.primitives().size());
+                for (std::size_t i = 0; i < serial.primitives().size(); ++i) {
+                    assert(parallel.primitives()[i].kind == serial.primitives()[i].kind);
+                    assert(parallel.primitives()[i].index == serial.primitives()[i].index);
+                }
+                assert(parallel.leaf_count() == serial.leaf_count());
+                assert(parallel.max_depth() == serial.max_depth());
+            }
+        }
+        validate(serial, objects);
+    }
+
+    Bvh bvh;
+    bool threw = false;
+    try {
+        bvh.build(objects.view(), 4, 0);
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    assert(threw);
+}
+
 void test_traversal_matches_brute_force() {
     std::mt19937 rng{2024};
     Scene scene;
@@ -559,6 +604,7 @@ int main() {
     test_sah_isolates_outlier();
     test_depth_limit();
     test_deterministic_and_rebuild();
+    test_parallel_build_matches_serial();
     test_invalid_leaf_size();
     test_traversal_cases();
     test_ordered_traversal();

@@ -2,21 +2,6 @@
 
 namespace pathtracer {
 
-void Aabb::expand(const Point3& point) noexcept {
-    for (std::size_t axis = 0; axis < 3; ++axis) {
-        const double value = point[axis];
-        if (value < min[axis]) min[axis] = value;
-        if (value > max[axis]) max[axis] = value;
-    }
-}
-
-void Aabb::expand(const Aabb& other) noexcept {
-    for (std::size_t axis = 0; axis < 3; ++axis) {
-        if (other.min[axis] < min[axis]) min[axis] = other.min[axis];
-        if (other.max[axis] > max[axis]) max[axis] = other.max[axis];
-    }
-}
-
 bool Aabb::empty() const noexcept {
     return min[0] > max[0] || min[1] > max[1] || min[2] > max[2];
 }

@@ -45,7 +45,11 @@ public:
     // Nodes with more than max_leaf_size primitives are always split (except
     // for coincident centroids); smaller nodes become leaves when the surface
     // area heuristic says testing their primitives is cheaper than splitting.
-    void build(const GeometryView& geometry, std::uint32_t max_leaf_size = 4);
+    //
+    // With threads > 1, subtrees near the root are built in parallel. The
+    // result is identical to the serial build, node for node.
+    void build(const GeometryView& geometry, std::uint32_t max_leaf_size = 4,
+               int threads = 1);
 
     // `geometry` must hold the same primitives the BVH was built from.
     [[nodiscard]] HitRecord intersect(
@@ -62,9 +66,17 @@ public:
 
 private:
     struct BuildPrimitive;
+    // Counted per task while building, then summed.
+    struct BuildStats {
+        std::size_t leaf_count{0};
+        int max_depth{0};
+    };
 
-    void subdivide(std::uint32_t node_index,
-                   std::vector<BuildPrimitive>& primitives, int depth);
+    // Splits nodes[node_index] and appends its descendants to `nodes`.
+    // Builds the two child subtrees in parallel while parallel_levels > 0.
+    void subdivide(std::vector<BvhNode>& nodes, std::uint32_t node_index,
+                   std::vector<BuildPrimitive>& primitives, int depth,
+                   int parallel_levels, BuildStats& stats) const;
 
     std::vector<BvhNode> nodes_;
     std::vector<PrimitiveRef> primitives_;

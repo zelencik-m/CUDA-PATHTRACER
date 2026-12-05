@@ -187,7 +187,7 @@ int main(int argc, char* argv[]) {
         // Built before the render allocation snapshot.
         if (config.accel == pathtracer::Accel::bvh) {
             const pathtracer::Stopwatch bvh_timer;
-            loaded.scene.build_bvh(config.bvh_max_leaf_size);
+            loaded.scene.build_bvh(config.bvh_max_leaf_size, config.threads);
             timings.bvh_build_s = bvh_timer.elapsed_seconds();
         }
         const std::optional<pathtracer::BvhInfo> bvh = bvh_info(loaded.scene);

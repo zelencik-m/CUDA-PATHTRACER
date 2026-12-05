@@ -1,5 +1,6 @@
 #include "scene/Scene.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -84,20 +85,35 @@ void Scene::add_mesh(const Mesh& mesh, MaterialId material_id) {
 static_assert(std::is_trivially_copyable_v<Triangle>);
 static_assert(std::is_trivially_copyable_v<TriangleTransform>);
 
+namespace {
+
+// reserve(size() + extra) on every append would reallocate, and copy all
+// earlier elements, for every mesh: O(meshes²) copying. Doubling the capacity
+// keeps appends amortized O(1) per element, as push_back would.
+template <typename T>
+void reserve_for_append(std::vector<T>& vector, std::size_t extra) {
+    const std::size_t needed = vector.size() + extra;
+    if (needed > vector.capacity()) {
+        vector.reserve(std::max(needed, 2 * vector.capacity()));
+    }
+}
+
+}  // namespace
+
 void Scene::append_triangles(std::span<const Triangle> triangles) {
     // Both reserves can throw; nothing after them can (no reallocation, and
     // both element types are trivially copyable). So on failure neither array
-    // has changed, and they never differ in size.
-    triangles_.reserve(triangles_.size() + triangles.size());
-    triangle_transforms_.reserve(triangle_transforms_.size() + triangles.size());
+    // has changed (only, perhaps, its capacity), and they never differ in size.
+    reserve_for_append(triangles_, triangles.size());
+    reserve_for_append(triangle_transforms_, triangles.size());
     for (const Triangle& triangle : triangles) {
         triangles_.push_back(triangle);
         triangle_transforms_.push_back(make_triangle_transform(triangle));
     }
 }
 
-void Scene::build_bvh(std::uint32_t max_leaf_size) {
-    bvh_.build(geometry(), max_leaf_size);
+void Scene::build_bvh(std::uint32_t max_leaf_size, int threads) {
+    bvh_.build(geometry(), max_leaf_size, threads);
     has_bvh_ = true;
 }
 

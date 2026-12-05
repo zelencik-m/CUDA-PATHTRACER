@@ -168,6 +168,35 @@ int main() {
         assert(after.hit && after.t == before.t && after.point == before.point);
     }
 
+    // The same OBJ twice, spelled differently: it is parsed once, but each
+    // object still gets its own position and material, and the first object's
+    // offset does not leak into the second (the cache holds the untranslated mesh).
+    file.write(R"json({
+      "camera":{"position":[0,0,0],"target":[0,0,-1],"up":[0,1,0],"vertical_fov_degrees":60},
+      "materials":{
+        "diffuse":{"type":"lambertian","albedo":[0.8,0.4,0.2]},
+        "metal":{"type":"metal","reflectance":[0.9,0.9,0.9]}
+      },
+      "objects":[
+        {"type":"obj","path":"relative.obj","material":"diffuse","position":[3,0,0]},
+        {"type":"obj","path":"./relative.obj","material":"metal"},
+        {"type":"obj","path":"relative.obj","material":"metal","position":[0,-5,0]}
+      ]
+    })json");
+    const LoadedScene reused = load_scene(file.path());
+    assert(reused.scene.triangles().size() == 3);
+    const Triangle& original = loaded.scene.triangles()[2];  // relative.obj, no offset
+    const Vec3 reuse_offsets[] = {{3, 0, 0}, {0, 0, 0}, {0, -5, 0}};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const Triangle& copy = reused.scene.triangles()[i];
+        assert(copy.a == original.a + reuse_offsets[i]);
+        assert(copy.b == original.b + reuse_offsets[i]);
+        assert(copy.c == original.c + reuse_offsets[i]);
+    }
+    assert(reused.scene.triangles()[0].material_id == 0);
+    assert(reused.scene.triangles()[1].material_id == 1);
+    assert(reused.scene.triangles()[2].material_id == 1);
+
     // Keep the OBJ available so an unrelated missing-file error cannot make an
     // invalid-field test pass accidentally. Check the diagnostic as well.
     const auto rejects = [&](const std::string& from, const std::string& to,
