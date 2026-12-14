@@ -272,4 +272,16 @@ int main() {
     const ParsedArguments benchmark = parse_arguments(4, benchmark_arguments);
     assert(benchmark.quiet);
     assert(benchmark.stats_json_path == "stats.json");
+    assert(benchmark.config.backend == pathtracer::Backend::cpu);
+
+    char backend_option[] = "--backend";
+    char cuda[] = "cuda";
+    char* backend_arguments[] = {program, backend_option, cuda};
+    assert(parse_arguments(3, backend_arguments).config.backend == pathtracer::Backend::cuda);
+    assert(pathtracer::backend_available(pathtracer::Backend::cpu));
+
+    char unknown_backend[] = "metal";
+    char* bad_backend_arguments[] = {program, backend_option, unknown_backend};
+    assert_throws<std::invalid_argument>(
+        [&] { static_cast<void>(parse_arguments(3, bad_backend_arguments)); });
 }

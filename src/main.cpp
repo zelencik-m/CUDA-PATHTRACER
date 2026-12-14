@@ -95,6 +95,7 @@ void print_header(const pathtracer::cli::Style& style,
                   + std::to_string(config.seed));
     const std::size_t tile_count =
         pathtracer::make_tiles(config.width, config.height, config.tile_size).size();
+    print_row(style, "backend", pathtracer::to_string(config.backend));
     print_row(style, "threads",
               std::to_string(config.threads) + dot + std::to_string(config.tile_size) + "×"
                   + std::to_string(config.tile_size) + " tiles ("
@@ -162,6 +163,18 @@ int main(int argc, char* argv[]) {
     if (arguments.show_help) {
         pathtracer::print_usage(std::cout, argv[0]);
         return 0;
+    }
+
+    if (!pathtracer::backend_available(arguments.config.backend)) {
+#ifdef PATHTRACER_HAS_CUDA
+        const char* reason = "is not implemented yet";
+#else
+        const char* reason = "is not in this build (configure with a cuda-* preset on Linux)";
+#endif
+        std::cerr << err_style.bad("error: ") << "the "
+                  << pathtracer::to_string(arguments.config.backend) << " backend " << reason
+                  << '\n';
+        return 2;
     }
 
     try {

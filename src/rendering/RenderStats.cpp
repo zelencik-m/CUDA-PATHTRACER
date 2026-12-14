@@ -48,7 +48,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
 
     boost::json::object root;
     root["schema_version"] = stats_schema_version;
-    root["backend"] = "cpu";
+    root["backend"] = to_string(config.backend);
     root["build"] = {
         {"type", PATHTRACER_BUILD_TYPE},
         {"compiler", PATHTRACER_COMPILER},

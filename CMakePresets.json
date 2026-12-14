@@ -38,13 +38,37 @@
         "CMAKE_CXX_FLAGS": "-fsanitize=thread -fno-omit-frame-pointer",
         "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=thread"
       }
+    },
+    {
+      "name": "cuda-debug",
+      "displayName": "Debug with the CUDA backend (Linux + CUDA toolkit)",
+      "inherits": "debug",
+      "binaryDir": "${sourceDir}/build/cuda-debug",
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
+      "cacheVariables": {
+        "PATHTRACER_CUDA": "ON",
+        "CMAKE_CUDA_COMPILER": "/usr/local/cuda/bin/nvcc"
+      }
+    },
+    {
+      "name": "cuda-release",
+      "displayName": "Release with the CUDA backend (Linux + CUDA toolkit)",
+      "inherits": "release",
+      "binaryDir": "${sourceDir}/build/cuda-release",
+      "condition": {"type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux"},
+      "cacheVariables": {
+        "PATHTRACER_CUDA": "ON",
+        "CMAKE_CUDA_COMPILER": "/usr/local/cuda/bin/nvcc"
+      }
     }
   ],
   "buildPresets": [
     {"name": "debug", "configurePreset": "debug"},
     {"name": "release", "configurePreset": "release"},
     {"name": "profile", "configurePreset": "profile"},
-    {"name": "tsan", "configurePreset": "tsan"}
+    {"name": "tsan", "configurePreset": "tsan"},
+    {"name": "cuda-debug", "configurePreset": "cuda-debug"},
+    {"name": "cuda-release", "configurePreset": "cuda-release"}
   ],
   "testPresets": [
     {
@@ -55,6 +79,11 @@
     {
       "name": "tsan",
       "configurePreset": "tsan",
+      "output": {"outputOnFailure": true}
+    },
+    {
+      "name": "cuda-debug",
+      "configurePreset": "cuda-debug",
       "output": {"outputOnFailure": true}
     }
   ]

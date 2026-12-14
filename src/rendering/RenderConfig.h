@@ -10,7 +10,15 @@ namespace pathtracer {
 
 enum class Accel { none, bvh };
 
+// Where rendering runs. Only the CPU backend exists so far; the CUDA backend is
+// selectable on the command line but not implemented yet.
+enum class Backend { cpu, cuda };
+
 [[nodiscard]] const char* to_string(Accel accel) noexcept;
+[[nodiscard]] const char* to_string(Backend backend) noexcept;
+
+// True if this binary contains the backend's implementation.
+[[nodiscard]] bool backend_available(Backend backend) noexcept;
 
 // Hardware threads (all cores), or 1 if the OS does not report them.
 [[nodiscard]] int default_thread_count() noexcept;
@@ -19,6 +27,7 @@ struct RenderConfig {
     int width{400};
     int height{225};
     std::filesystem::path output_path{"image.ppm"};
+    Backend backend{Backend::cpu};
     Point3 camera_position{0.0, 0.0, 0.0};
     Point3 camera_target{0.0, 0.0, -1.0};
     Vec3 camera_up{0.0, 1.0, 0.0};

@@ -194,9 +194,20 @@ def power_source():
     return None
 
 
+def gpu_model():
+    """'NAME, driver VERSION' of the first NVIDIA GPU, or None (no GPU, or macOS)."""
+    if not shutil.which("nvidia-smi"):
+        return None
+    out = probe(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"])
+    if not out:
+        return None
+    name, _, driver = out.splitlines()[0].partition(",")
+    return f"{name.strip()}, driver {driver.strip()}" if driver else name.strip()
+
+
 def cmake_flags(binary):
     """Read the build flags that actually produced this binary from CMakeCache."""
-    wanted = {"CMAKE_BUILD_TYPE", "CMAKE_CXX_COMPILER", "CMAKE_CXX_FLAGS"}
+    wanted = {"CMAKE_BUILD_TYPE", "CMAKE_CXX_COMPILER", "CMAKE_CXX_FLAGS", "PATHTRACER_CUDA"}
     cache = {}
     try:
         for line in (Path(binary).parent / "CMakeCache.txt").read_text().splitlines():
@@ -220,8 +231,10 @@ def environment(binary, git):
         "git_commit_short": git["commit_short"],
         "git_branch": git["branch"],
         "git_dirty": git["dirty"],
+        "host": platform.node(),
         "os": platform.platform(),
         "cpu_model": cpu_model(),
+        "gpu_model": gpu_model(),
         "logical_cpus": os.cpu_count(),
         "perf_cores": int(perf) if perf and perf.isdigit() else None,
         "efficiency_cores": int(eff) if eff and eff.isdigit() else None,
@@ -252,7 +265,7 @@ def binary_for(preset):
     return REPO / "build" / preset / "pathtracer"
 
 
-def case_args(case, spp=None, threads=None, tile_size=None):
+def case_args(case, spp=None, threads=None, tile_size=None, backend=None):
     # Repo-relative paths (the renderer runs with cwd=REPO) keep machine-specific
     # absolute paths out of the committed result files.
     args = ["--scene", case["scene"],
@@ -266,16 +279,18 @@ def case_args(case, spp=None, threads=None, tile_size=None):
         args += ["--threads", str(threads)]
     if tile_size is not None:
         args += ["--tile-size", str(tile_size)]
+    if backend is not None:
+        args += ["--backend", backend]
     return args
 
 
-def render_once(binary, case, image_path, spp=None, threads=None, tile_size=None):
+def render_once(binary, case, image_path, spp=None, threads=None, tile_size=None, backend=None):
     """Run the renderer once. Returns (stats_dict, process_seconds).
     process_s is measured outside the process, so it includes start-up."""
     image_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         stats_path = Path(tmp) / "stats.json"
-        cmd = [str(binary)] + case_args(case, spp, threads, tile_size) + [
+        cmd = [str(binary)] + case_args(case, spp, threads, tile_size, backend) + [
             "--quiet", "--stats-json", str(stats_path), "-o", rel(image_path)]
         t0 = time.perf_counter()
         r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
@@ -413,7 +428,7 @@ def unique_stem(label, git):
 
 
 def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_size=None,
-             display=None):
+             display=None, backend=None):
     name = case["name"]
     image_path = OUT_DIR / run_id / f"{name}.ppm"
     tty = sys.stdout.isatty()
@@ -427,12 +442,14 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_
     # ramp-up; discarding them makes the timed runs representative.
     for i in range(warmup):
         progress(f"warmup {i + 1}/{warmup}")
-        render_once(binary, case, image_path, threads=threads, tile_size=tile_size)
+        render_once(binary, case, image_path, threads=threads, tile_size=tile_size,
+                                       backend=backend)
 
     runs, hashes = [], []
     for i in range(repeats):
         progress(f"run {i + 1}/{repeats}")
-        stats, process_s = render_once(binary, case, image_path, threads=threads, tile_size=tile_size)
+        stats, process_s = render_once(binary, case, image_path, threads=threads, tile_size=tile_size,
+                                       backend=backend)
         t = stats["timings_s"]
         runs.append({"scene_load_s": t["scene_load"],
                      "bvh_build_s": t.get("bvh_build", 0.0), "render_s": t["render"],
@@ -480,6 +497,7 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_
         "definition": case,
         "workload_hash": workload_hash(case),
         # What actually ran (the renderer's default when not given).
+        "backend": runs[0]["stats"].get("backend", "cpu"),
         "threads": config.get("threads", 1),
         "tile_size": config.get("tile_size"),
         "runs": [{k: v for k, v in r.items()} for r in runs],
@@ -572,7 +590,8 @@ def cmd_run(args):
     print()
     threads_text = str(args.threads) if args.threads else "renderer default (all cores)"
     tile_text = str(args.tile_size) if args.tile_size else "renderer default (16)"
-    for k, v in (("label", bold(args.label)), ("commit", commit), ("cpu", env["cpu_model"] or "unknown"),
+    for k, v in (("label", bold(args.label)), ("commit", commit), ("host", env["host"] or "unknown"),
+                 ("cpu", env["cpu_model"] or "unknown"), ("gpu", env["gpu_model"] or "none"),
                  ("build", args.preset), ("threads", f"{threads_text} {dim('·')} tile {tile_text}"),
                  ("runs", f"{args.repeats} timed + {args.warmup} warmup per case")):
         print(f"  {dim(f'{k:<8}')}{v}")
@@ -586,7 +605,8 @@ def cmd_run(args):
     results = {}
     for case in cases:
         results[case["name"]] = run_case(binary, case, run_id, args.repeats, args.warmup, namew,
-                                         threads=args.threads, tile_size=args.tile_size)
+                                         threads=args.threads, tile_size=args.tile_size,
+                                         backend=args.backend)
     for name, c in results.items():
         if c["build_type"] != "Release":
             warn(f"{name}: build type is {c['build_type']!r}, not 'Release'; timings are not representative")
@@ -598,7 +618,7 @@ def cmd_run(args):
         "schema_version": 1, "label": args.label, "run_id": run_id,
         "settings": {"repeats": args.repeats, "warmup": args.warmup, "preset": args.preset,
                      "threads": args.threads, "tile_size": args.tile_size,
-                     "binary": rel(binary), "built": not args.no_build,
+                     "backend": args.backend, "binary": rel(binary), "built": not args.no_build,
                      "suite_description": suite.get("description")},
         "environment": env, "cases": results}, indent=2) + "\n")
     print()
@@ -689,6 +709,11 @@ def image_cell(note):
     return green(note) if note == "identical" else note
 
 
+def result_backends(R):
+    """Backends a result ran with, e.g. 'cpu'. Older results predate the field."""
+    return "/".join(sorted({c.get("backend", "cpu") for c in R["cases"].values()}))
+
+
 def result_threads(R):
     """Thread count a result ran with. Results from before --threads existed
     have no such field and were single-threaded."""
@@ -748,6 +773,10 @@ def cmd_compare(args):
         warn("CPU differs between A and B; timings are not comparable")
     if ta != tb:
         print(dim(f"  threads differ (A {ta}, B {tb}): the speedup includes parallelism\n"))
+    ba, bb = result_backends(A), result_backends(B)
+    if ba != bb:
+        print(dim(f"  backends differ (A {ba}, B {bb}): images may differ slightly "
+                  "(float vs double), so compare them by rmse\n"))
     if ea.get("cmake") != eb.get("cmake"):
         warn(f"CMake build flags differ between A and B:\n  A: {ea.get('cmake')}\n  B: {eb.get('cmake')}")
 
@@ -845,9 +874,18 @@ def print_scaling_table(case, per_count, markdown):
            "e2e speedup", "image"], right=(0, 1, 2, 3, 4, 5, 6, 7))
 
 
+def default_scale_counts():
+    """1 2 4 6 8 12, then the last two logical CPUs: on a 10-core M1 Pro that is
+    1 2 4 6 8 9 10, on a 16-thread Ryzen 1 2 4 6 8 12 15 16."""
+    n = os.cpu_count() or 1
+    return sorted(c for c in {1, 2, 4, 6, 8, 12, n - 1, n} if 1 <= c <= n)
+
+
 def cmd_scale(args):
     suite = load_suite()
     cases = select_cases(suite, args.cases or None)
+    if args.threads is None:
+        args.threads = default_scale_counts()
     if any(n <= 0 for n in args.threads):
         die("--threads expects positive counts")
     counts = sorted(set(args.threads) | {1})  # speedups need the 1-thread baseline
@@ -860,7 +898,8 @@ def cmd_scale(args):
     if git["dirty"]:
         commit += " " + yellow("dirty")
     print()
-    for k, v in (("label", bold(args.label)), ("commit", commit), ("cpu", env["cpu_model"] or "unknown"),
+    for k, v in (("label", bold(args.label)), ("commit", commit), ("host", env["host"] or "unknown"),
+                 ("cpu", env["cpu_model"] or "unknown"), ("gpu", env["gpu_model"] or "none"),
                  ("build", args.preset), ("threads", " ".join(map(str, counts))),
                  ("runs", f"{args.repeats} timed + {args.warmup} warmup per case and thread count")):
         print(f"  {dim(f'{k:<8}')}{v}")
@@ -1088,6 +1127,15 @@ def report_sample(path, top):
     print(f"\n  {dim('report')}  {rel(path)}")
 
 
+def perf_blocked():
+    """The perf_event_paranoid level if it stops unprivileged `perf record` (> 1), else None."""
+    try:
+        level = int(Path("/proc/sys/kernel/perf_event_paranoid").read_text())
+    except (OSError, ValueError):
+        return None
+    return level if level > 1 else None
+
+
 def cmd_profile(args):
     if args.report:  # re-analyse a saved report without running anything
         report_sample(Path(args.report), args.top)
@@ -1146,6 +1194,10 @@ def cmd_profile(args):
                      ["perf", "record", "-g", "--call-graph", "dwarf", "-o", str(data), "--"] + cmd):
             print("+", " ".join(full), flush=True)
             if subprocess.run(full, cwd=REPO).returncode != 0:
+                level = perf_blocked()
+                if level is not None:
+                    die(f"{full[0]} {full[1]} failed: kernel.perf_event_paranoid is {level}; "
+                        "allow user profiling with `sudo sysctl kernel.perf_event_paranoid=1`")
                 die(f"{full[0]} {full[1]} failed")
         print(f"next: perf report -i {rel(data)}")
     return 0
@@ -1214,6 +1266,8 @@ def main():
     r.add_argument("--threads", type=int, metavar="N",
                    help="worker threads (default: renderer default, all cores); use 1 for single-thread experiments")
     r.add_argument("--tile-size", type=int, metavar="N", help="tile edge in pixels (default: renderer default, 16)")
+    r.add_argument("--backend", choices=["cpu", "cuda"],
+                   help="renderer backend (default: renderer default, cpu); cuda needs --preset cuda-release")
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="compare two result files (--markdown for notes)")
@@ -1235,8 +1289,9 @@ def main():
 
     sc = sub.add_parser("scale", help="speedup vs thread count, one table per case")
     sc.add_argument("cases", nargs="*", metavar="CASE", help="cases to measure (default: all)")
-    sc.add_argument("--threads", type=int, nargs="+", default=[1, 2, 4, 6, 8, 9, 10], metavar="N",
-                    help="thread counts (default: 1 2 4 6 8 9 10; 1 is always added)")
+    sc.add_argument("--threads", type=int, nargs="+", default=None, metavar="N",
+                    help="thread counts (default: 1 2 4 6 8 12 and the last two logical CPUs, "
+                         "up to all of them; 1 is always added)")
     sc.add_argument("--repeats", type=int, default=5, metavar="N", help="timed runs per point (default: 5)")
     sc.add_argument("--warmup", type=int, default=1, metavar="N", help="untimed runs first (default: 1)")
     sc.add_argument("--label", default="scale", help="name for the result file (default: scale)")
