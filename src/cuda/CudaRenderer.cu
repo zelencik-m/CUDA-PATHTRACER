@@ -2,54 +2,13 @@
 
 #include <cstddef>
 #include <stdexcept>
-#include <utility>
 #include <vector>
 
 #include "cuda/CudaCheck.h"
+#include "cuda/DeviceBuffer.h"
 
 namespace pathtracer {
 namespace {
-
-// DeviceBuffer<T> — owns one cudaMalloc'd array of `count` elements.
-// The pointer is a GPU address: pass it to kernels or cudaMemcpy, never
-// dereference it on the host. Move-only, like std::unique_ptr.
-template <typename T>
-class DeviceBuffer {
-public:
-    explicit DeviceBuffer(std::size_t count) : count_(count) {
-        CUDA_CHECK(cudaMalloc(&ptr_, bytes()));
-    }
-
-    // No CUDA_CHECK: a destructor must not throw. cudaFree(nullptr) is a no-op,
-    // so a moved-from buffer is safe to destroy.
-    ~DeviceBuffer() { (void)cudaFree(ptr_); }
-
-    // Two owners of one pointer would free it twice.
-    DeviceBuffer(const DeviceBuffer&) = delete;
-    DeviceBuffer& operator=(const DeviceBuffer&) = delete;
-
-    // Moving transfers ownership and leaves the source empty (nullptr, 0).
-    DeviceBuffer(DeviceBuffer&& other) noexcept
-        : ptr_(std::exchange(other.ptr_, nullptr)),
-          count_(std::exchange(other.count_, 0)) {}
-
-    DeviceBuffer& operator=(DeviceBuffer&& other) noexcept {
-        if (this != &other) {
-            (void)cudaFree(ptr_);
-            ptr_ = std::exchange(other.ptr_, nullptr);
-            count_ = std::exchange(other.count_, 0);
-        }
-        return *this;
-    }
-
-    [[nodiscard]] T* get() const { return ptr_; }
-    [[nodiscard]] std::size_t count() const { return count_; }
-    [[nodiscard]] std::size_t bytes() const { return count_ * sizeof(T); }
-
-private:
-    T* ptr_ = nullptr;
-    std::size_t count_ = 0;
-};
 
 // Test gradient, one thread per pixel: red grows with x, green with y.
 // The grid is rounded up to whole blocks, so threads past the image edge

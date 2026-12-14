@@ -56,7 +56,10 @@ target_link_libraries(pathtracer_core PUBLIC Boost::json Threads::Threads)
 if(PATHTRACER_CUDA)
     # Lets code (and tests) know the CUDA backend can be compiled in.
     target_compile_definitions(pathtracer_core PUBLIC PATHTRACER_HAS_CUDA)
-    target_sources(pathtracer_core PRIVATE src/cuda/CudaRenderer.cu)
+    target_sources(pathtracer_core PRIVATE
+        src/cuda/CudaDebug.cu
+        src/cuda/CudaRenderer.cu
+    )
     # -lineinfo maps GPU instructions to source lines for compute-sanitizer and
     # Nsight Compute; it does not change the generated code.
     target_compile_options(pathtracer_core PRIVATE
@@ -125,4 +128,10 @@ if(BUILD_TESTING)
     add_executable(image_tests tests/ImageTests.cpp)
     target_link_libraries(image_tests PRIVATE pathtracer_core)
     add_test(NAME image_tests COMMAND image_tests)
+    if(PATHTRACER_CUDA)
+        # GPU tests: need a CUDA device to run.
+        add_executable(cuda_rng_tests tests/CudaRngTests.cpp)
+        target_link_libraries(cuda_rng_tests PRIVATE pathtracer_core)
+        add_test(NAME cuda_rng_tests COMMAND cuda_rng_tests)
+    endif()
 endif()
