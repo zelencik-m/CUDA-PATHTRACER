@@ -10,8 +10,8 @@ namespace pathtracer {
 
 enum class Accel { none, bvh };
 
-// Where rendering runs. Only the CPU backend exists so far; the CUDA backend is
-// selectable on the command line but not implemented yet.
+// Where rendering runs. The CUDA backend exists only in builds with
+// PATHTRACER_HAS_CUDA (see backend_available).
 enum class Backend { cpu, cuda };
 
 [[nodiscard]] const char* to_string(Accel accel) noexcept;

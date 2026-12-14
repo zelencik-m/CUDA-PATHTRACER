@@ -14,6 +14,10 @@
 #include "scene/SceneLoader.h"
 #include "scene/Scene.h"
 
+#ifdef PATHTRACER_HAS_CUDA
+#include "cuda/CudaRenderer.h"
+#endif
+
 namespace {
 
 using pathtracer::cli::format_count;
@@ -58,6 +62,29 @@ void print_row(const pathtracer::cli::Style& style, std::string_view label,
     std::cout << "  " << style.dim(padded) << value << '\n';
 }
 
+#ifdef PATHTRACER_HAS_CUDA
+// The GPU in the same "  label   a · b · c" rows as the rest of the header.
+void print_gpu_rows(const pathtracer::cli::Style& style, const pathtracer::CudaDeviceInfo& gpu) {
+    const std::string dot = style.dim(" · ");
+    char bandwidth[32];
+    std::snprintf(bandwidth, sizeof bandwidth, "%.0f GB/s peak", gpu.peak_bandwidth_gb_s);
+
+    print_row(style, "gpu",
+              style.bold(gpu.name) + dot + "sm_" + std::to_string(gpu.compute_major)
+                  + std::to_string(gpu.compute_minor) + dot + std::to_string(gpu.sm_count)
+                  + " SMs" + dot + std::to_string(gpu.core_clock_mhz) + " MHz"
+                  + style.dim(" (device " + std::to_string(gpu.index) + ")"));
+    print_row(style, "vram",
+              format_bytes(gpu.total_memory_bytes) + " (" + format_bytes(gpu.free_memory_bytes)
+                  + " free)" + dot + std::to_string(gpu.memory_bus_bits) + "-bit" + dot
+                  + bandwidth + dot + format_bytes(gpu.l2_cache_bytes) + " L2");
+    print_row(style, "limits",
+              format_bytes(gpu.shared_memory_per_block_bytes) + " shared/block" + dot
+                  + std::to_string(gpu.max_threads_per_block) + " threads/block" + dot
+                  + "warp " + std::to_string(gpu.warp_size));
+}
+#endif
+
 void print_header(const pathtracer::cli::Style& style,
                   const pathtracer::ParsedArguments& arguments,
                   const pathtracer::RenderConfig& config, std::size_t object_count,
@@ -96,10 +123,18 @@ void print_header(const pathtracer::cli::Style& style,
     const std::size_t tile_count =
         pathtracer::make_tiles(config.width, config.height, config.tile_size).size();
     print_row(style, "backend", pathtracer::to_string(config.backend));
-    print_row(style, "threads",
-              std::to_string(config.threads) + dot + std::to_string(config.tile_size) + "×"
-                  + std::to_string(config.tile_size) + " tiles ("
-                  + format_count(static_cast<double>(tile_count)) + ")");
+#ifdef PATHTRACER_HAS_CUDA
+    if (config.backend == pathtracer::Backend::cuda) {
+        print_gpu_rows(style, pathtracer::cuda_device_info());
+    }
+#endif
+    // Threads and tiles only apply to the CPU backend.
+    if (config.backend == pathtracer::Backend::cpu) {
+        print_row(style, "threads",
+                  std::to_string(config.threads) + dot + std::to_string(config.tile_size) + "×"
+                      + std::to_string(config.tile_size) + " tiles ("
+                      + format_count(static_cast<double>(tile_count)) + ")");
+    }
     std::cout << '\n' << std::flush;
 }
 
@@ -166,14 +201,9 @@ int main(int argc, char* argv[]) {
     }
 
     if (!pathtracer::backend_available(arguments.config.backend)) {
-#ifdef PATHTRACER_HAS_CUDA
-        const char* reason = "is not implemented yet";
-#else
-        const char* reason = "is not in this build (configure with a cuda-* preset on Linux)";
-#endif
         std::cerr << err_style.bad("error: ") << "the "
-                  << pathtracer::to_string(arguments.config.backend) << " backend " << reason
-                  << '\n';
+                  << pathtracer::to_string(arguments.config.backend)
+                  << " backend is not in this build (configure with a cuda-* preset on Linux)\n";
         return 2;
     }
 
@@ -224,8 +254,15 @@ int main(int argc, char* argv[]) {
         // getrusage totals cover the whole process, so take the difference.
         const double cpu_before_render = pathtracer::cli::process_cpu_seconds();
         const pathtracer::Stopwatch render_timer;
-        pathtracer::Image image =
-            pathtracer::render(loaded.scene, config, progress_callback, &counters);
+        // The CUDA backend does not report progress or count rays yet.
+        pathtracer::Image image = [&] {
+#ifdef PATHTRACER_HAS_CUDA
+            if (config.backend == pathtracer::Backend::cuda) {
+                return pathtracer::render_cuda(loaded.scene, config);
+            }
+#endif
+            return pathtracer::render(loaded.scene, config, progress_callback, &counters);
+        }();
         timings.render_s = render_timer.elapsed_seconds();
         timings.render_cpu_s = pathtracer::cli::process_cpu_seconds() - cpu_before_render;
         const auto after_render = pathtracer::cli::allocation_counts();

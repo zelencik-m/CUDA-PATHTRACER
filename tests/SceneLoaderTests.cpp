@@ -279,6 +279,11 @@ int main() {
     char* backend_arguments[] = {program, backend_option, cuda};
     assert(parse_arguments(3, backend_arguments).config.backend == pathtracer::Backend::cuda);
     assert(pathtracer::backend_available(pathtracer::Backend::cpu));
+#ifdef PATHTRACER_HAS_CUDA
+    assert(pathtracer::backend_available(pathtracer::Backend::cuda));
+#else
+    assert(!pathtracer::backend_available(pathtracer::Backend::cuda));
+#endif
 
     char unknown_backend[] = "metal";
     char* bad_backend_arguments[] = {program, backend_option, unknown_backend};
