@@ -1,0 +1,2839 @@
+{
+  "schema_version": 1,
+  "label": "chapter-a",
+  "run_id": "2026-12-05_2bc664d_chapter-a",
+  "settings": {
+    "repeats": 5,
+    "warmup": 1,
+    "preset": "release",
+    "threads": 1,
+    "tile_size": null,
+    "binary": "build/release/pathtracer",
+    "built": true,
+    "suite_description": "Fixed benchmark workloads. Never change an existing case: add a new case with a new name instead."
+  },
+  "environment": {
+    "date": "2026-12-05T10:41:48+01:00",
+    "git_commit": "2bc664d86e29e2427322943118124d1e2e1aee1b",
+    "git_commit_short": "2bc664d",
+    "git_branch": "feature/cheaper-rays",
+    "git_dirty": false,
+    "os": "macOS-15.6.1-arm64-arm-64bit",
+    "cpu_model": "Apple M1 Pro",
+    "logical_cpus": 10,
+    "perf_cores": 8,
+    "efficiency_cores": 2,
+    "power_source": "AC",
+    "python": "3.12.10",
+    "cmake": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "CMAKE_CXX_COMPILER": "/usr/bin/c++",
+      "CMAKE_CXX_FLAGS": "",
+      "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG"
+    }
+  },
+  "cases": {
+    "spheres-small": {
+      "definition": {
+        "name": "spheres-small",
+        "scene": "scenes/default.json",
+        "width": 400,
+        "height": 225,
+        "spp": 64,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "d7438d8f4855e207dccc74dbca7a29c033d6707fd3252e7df6826672f0129581",
+      "threads": 1,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.000129625,
+          "bvh_build_s": 1.4875e-05,
+          "render_s": 0.955208166,
+          "render_cpu_s": 0.9533369999999999,
+          "output_s": 0.023032833,
+          "total_s": 0.978392208,
+          "process_s": 0.9875279171392322,
+          "mrays_per_s": 11.906068650589823,
+          "cpu_busy": 0.9980410908673072,
+          "rays": 11372774,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-small.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000129625,
+              "bvh_build": 1.4875e-05,
+              "render": 0.955208166,
+              "render_cpu": 0.9533369999999999,
+              "output": 0.023032833,
+              "total": 0.978392208
+            },
+            "counters": {
+              "rays": 11372774,
+              "samples": 5760000,
+              "aabb_tests": 101769016,
+              "primitive_tests": 15404249
+            },
+            "memory": {
+              "peak_resident_bytes": 11812864,
+              "load_allocations": 268,
+              "load_allocated_bytes": 30340,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 11.906068650589823,
+              "msamples_per_s": 6.030099202481064,
+              "aabb_tests_per_ray": 8.948477829595488,
+              "primitive_tests_per_ray": 1.3544847545550451,
+              "cpu_busy": 0.9980410908673072
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000144333,
+          "bvh_build_s": 1.45e-05,
+          "render_s": 0.946027292,
+          "render_cpu_s": 0.944676,
+          "output_s": 0.023275125,
+          "total_s": 0.969467625,
+          "process_s": 0.9772084159776568,
+          "mrays_per_s": 12.021613008602293,
+          "cpu_busy": 0.99857161414747,
+          "rays": 11372774,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-small.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000144333,
+              "bvh_build": 1.45e-05,
+              "render": 0.946027292,
+              "render_cpu": 0.944676,
+              "output": 0.023275125,
+              "total": 0.969467625
+            },
+            "counters": {
+              "rays": 11372774,
+              "samples": 5760000,
+              "aabb_tests": 101769016,
+              "primitive_tests": 15404249
+            },
+            "memory": {
+              "peak_resident_bytes": 11993088,
+              "load_allocations": 268,
+              "load_allocated_bytes": 30340,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 12.021613008602293,
+              "msamples_per_s": 6.088619269981907,
+              "aabb_tests_per_ray": 8.948477829595488,
+              "primitive_tests_per_ray": 1.3544847545550451,
+              "cpu_busy": 0.99857161414747
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.00010925,
+          "bvh_build_s": 1.4167e-05,
+          "render_s": 0.946182292,
+          "render_cpu_s": 0.9434279999999999,
+          "output_s": 0.023148125,
+          "total_s": 0.969459292,
+          "process_s": 0.9766946672461927,
+          "mrays_per_s": 12.019643673483586,
+          "cpu_busy": 0.9970890471917645,
+          "rays": 11372774,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-small.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.00010925,
+              "bvh_build": 1.4167e-05,
+              "render": 0.946182292,
+              "render_cpu": 0.9434279999999999,
+              "output": 0.023148125,
+              "total": 0.969459292
+            },
+            "counters": {
+              "rays": 11372774,
+              "samples": 5760000,
+              "aabb_tests": 101769016,
+              "primitive_tests": 15404249
+            },
+            "memory": {
+              "peak_resident_bytes": 11812864,
+              "load_allocations": 268,
+              "load_allocated_bytes": 30340,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 12.019643673483586,
+              "msamples_per_s": 6.087621855429947,
+              "aabb_tests_per_ray": 8.948477829595488,
+              "primitive_tests_per_ray": 1.3544847545550451,
+              "cpu_busy": 0.9970890471917645
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000112375,
+          "bvh_build_s": 1.4459e-05,
+          "render_s": 0.94475625,
+          "render_cpu_s": 0.943476,
+          "output_s": 0.023162083,
+          "total_s": 0.968051125,
+          "process_s": 0.9748385827988386,
+          "mrays_per_s": 12.037786466085828,
+          "cpu_busy": 0.9986448885625261,
+          "rays": 11372774,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-small.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000112375,
+              "bvh_build": 1.4459e-05,
+              "render": 0.94475625,
+              "render_cpu": 0.943476,
+              "output": 0.023162083,
+              "total": 0.968051125
+            },
+            "counters": {
+              "rays": 11372774,
+              "samples": 5760000,
+              "aabb_tests": 101769016,
+              "primitive_tests": 15404249
+            },
+            "memory": {
+              "peak_resident_bytes": 11812864,
+              "load_allocations": 268,
+              "load_allocated_bytes": 30340,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 12.037786466085828,
+              "msamples_per_s": 6.096810685295811,
+              "aabb_tests_per_ray": 8.948477829595488,
+              "primitive_tests_per_ray": 1.3544847545550451,
+              "cpu_busy": 0.9986448885625261
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.00012075,
+          "bvh_build_s": 1.4417e-05,
+          "render_s": 0.951325959,
+          "render_cpu_s": 0.948816,
+          "output_s": 0.023056458,
+          "total_s": 0.974523875,
+          "process_s": 0.9825059589929879,
+          "mrays_per_s": 11.95465538641945,
+          "cpu_busy": 0.9973616204033384,
+          "rays": 11372774,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-small.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.00012075,
+              "bvh_build": 1.4417e-05,
+              "render": 0.951325959,
+              "render_cpu": 0.948816,
+              "output": 0.023056458,
+              "total": 0.974523875
+            },
+            "counters": {
+              "rays": 11372774,
+              "samples": 5760000,
+              "aabb_tests": 101769016,
+              "primitive_tests": 15404249
+            },
+            "memory": {
+              "peak_resident_bytes": 11812864,
+              "load_allocations": 268,
+              "load_allocated_bytes": 30340,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 11.95465538641945,
+              "msamples_per_s": 6.054707059665129,
+              "aabb_tests_per_ray": 8.948477829595488,
+              "primitive_tests_per_ray": 1.3544847545550451,
+              "cpu_busy": 0.9973616204033384
+            }
+          }
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.00012075,
+          "min": 0.00010925,
+          "max": 0.000144333,
+          "mean": 0.00012326659999999998,
+          "stdev": 1.4191967456980723e-05,
+          "cv": 0.1151323023185577
+        },
+        "bvh_build_s": {
+          "median": 1.4459e-05,
+          "min": 1.4167e-05,
+          "max": 1.4875e-05,
+          "mean": 1.44836e-05,
+          "stdev": 2.543320664013882e-07,
+          "cv": 0.01756000347989369
+        },
+        "render_s": {
+          "median": 0.946182292,
+          "min": 0.94475625,
+          "max": 0.955208166,
+          "mean": 0.9486999918000001,
+          "stdev": 0.004424004719762667,
+          "cv": 0.0046632283735650246
+        },
+        "render_cpu_s": {
+          "median": 0.944676,
+          "min": 0.9434279999999999,
+          "max": 0.9533369999999999,
+          "mean": 0.9467466,
+          "stdev": 0.00429281676757811,
+          "cv": 0.004534282740046925
+        },
+        "output_s": {
+          "median": 0.023148125,
+          "min": 0.023032833,
+          "max": 0.023275125,
+          "mean": 0.0231349248,
+          "stdev": 9.636867166875418e-05,
+          "cv": 0.004165506155816602
+        },
+        "total_s": {
+          "median": 0.969467625,
+          "min": 0.968051125,
+          "max": 0.978392208,
+          "mean": 0.9719788250000001,
+          "stdev": 0.004349993111353115,
+          "cv": 0.004475399051366283
+        },
+        "process_s": {
+          "median": 0.9772084159776568,
+          "min": 0.9748385827988386,
+          "max": 0.9875279171392322,
+          "mean": 0.9797551084309817,
+          "stdev": 0.005196342488193939,
+          "cv": 0.005303715636160924
+        },
+        "mrays_per_s": {
+          "median": 12.019643673483586,
+          "min": 11.906068650589823,
+          "max": 12.037786466085828,
+          "mean": 11.987953437036197,
+          "stdev": 0.05575492591379165,
+          "cv": 0.004650912785625237
+        },
+        "cpu_busy": {
+          "median": 0.9980410908673072,
+          "min": 0.9970890471917645,
+          "max": 0.9986448885625261,
+          "mean": 0.9979416522344813,
+          "stdev": 0.0007008305199193368,
+          "cv": 0.0007022760482540379
+        }
+      },
+      "rays": 11372774,
+      "aabb_tests_per_ray": 8.948477829595488,
+      "primitive_tests_per_ray": 1.3544847545550451,
+      "image": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-small.ppm",
+      "image_sha256": "c3062a25d020c47a84312fdd249a1a847b9e639a57e375e602ee5aae37ce0cd3",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000604",
+      "correctness": {
+        "reference_sha256": "9ceb1d379fc8b36d976e845a150f030519d9bbfd5ad9382005fa5b1fa46890b8",
+        "rmse": 0.012070669208860324,
+        "rmse_lowfreq": 0.0030325243630762175,
+        "max_abs_diff": 0.2431372549019608,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 11812864,
+        "load_allocations": 268,
+        "load_allocated_bytes": 30340,
+        "render_allocations": 2,
+        "render_allocated_bytes": 2166000
+      }
+    },
+    "spheres-light": {
+      "definition": {
+        "name": "spheres-light",
+        "scene": "scenes/light.json",
+        "width": 400,
+        "height": 225,
+        "spp": 32,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "af7cb8698850388199d788984b51edc707d43e2663c339f342ed2352a6000fc4",
+      "threads": 1,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.00013525,
+          "bvh_build_s": 7.459e-06,
+          "render_s": 2.455669333,
+          "render_cpu_s": 2.449709,
+          "output_s": 0.021998208,
+          "total_s": 2.477820417,
+          "process_s": 2.4857291248627007,
+          "mrays_per_s": 10.318945494604993,
+          "cpu_busy": 0.9975728275301958,
+          "rays": 25339918,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-light.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.00013525,
+              "bvh_build": 7.459e-06,
+              "render": 2.455669333,
+              "render_cpu": 2.449709,
+              "output": 0.021998208,
+              "total": 2.477820417
+            },
+            "counters": {
+              "rays": 25339918,
+              "samples": 2880000,
+              "aabb_tests": 188366778,
+              "primitive_tests": 43362531
+            },
+            "memory": {
+              "peak_resident_bytes": 11960320,
+              "load_allocations": 193,
+              "load_allocated_bytes": 22082,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 10.318945494604993,
+              "msamples_per_s": 1.1727963375596708,
+              "aabb_tests_per_ray": 7.433598561763302,
+              "primitive_tests_per_ray": 1.7112340695025139,
+              "cpu_busy": 0.9975728275301958
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000108625,
+          "bvh_build_s": 7.541e-06,
+          "render_s": 2.443995833,
+          "render_cpu_s": 2.441164,
+          "output_s": 0.024352625,
+          "total_s": 2.468472875,
+          "process_s": 2.4756872090511024,
+          "mrays_per_s": 10.368232898701509,
+          "cpu_busy": 0.9988413102175696,
+          "rays": 25339918,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-light.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000108625,
+              "bvh_build": 7.541e-06,
+              "render": 2.443995833,
+              "render_cpu": 2.441164,
+              "output": 0.024352625,
+              "total": 2.468472875
+            },
+            "counters": {
+              "rays": 25339918,
+              "samples": 2880000,
+              "aabb_tests": 188366778,
+              "primitive_tests": 43362531
+            },
+            "memory": {
+              "peak_resident_bytes": 11780096,
+              "load_allocations": 193,
+              "load_allocated_bytes": 22082,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 10.368232898701509,
+              "msamples_per_s": 1.1783980811721786,
+              "aabb_tests_per_ray": 7.433598561763302,
+              "primitive_tests_per_ray": 1.7112340695025139,
+              "cpu_busy": 0.9988413102175696
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000114666,
+          "bvh_build_s": 7.375e-06,
+          "render_s": 2.444169792,
+          "render_cpu_s": 2.4417899999999997,
+          "output_s": 0.022389625,
+          "total_s": 2.466688167,
+          "process_s": 2.4766668337397277,
+          "mrays_per_s": 10.36749496002281,
+          "cpu_busy": 0.999026339328884,
+          "rays": 25339918,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-light.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000114666,
+              "bvh_build": 7.375e-06,
+              "render": 2.444169792,
+              "render_cpu": 2.4417899999999997,
+              "output": 0.022389625,
+              "total": 2.466688167
+            },
+            "counters": {
+              "rays": 25339918,
+              "samples": 2880000,
+              "aabb_tests": 188366778,
+              "primitive_tests": 43362531
+            },
+            "memory": {
+              "peak_resident_bytes": 11780096,
+              "load_allocations": 193,
+              "load_allocated_bytes": 22082,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 10.36749496002281,
+              "msamples_per_s": 1.1783142109956983,
+              "aabb_tests_per_ray": 7.433598561763302,
+              "primitive_tests_per_ray": 1.7112340695025139,
+              "cpu_busy": 0.999026339328884
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000104,
+          "bvh_build_s": 7.333e-06,
+          "render_s": 2.45295275,
+          "render_cpu_s": 2.4471469999999997,
+          "output_s": 0.022665166,
+          "total_s": 2.475738125,
+          "process_s": 2.483152040746063,
+          "mrays_per_s": 10.330373465204334,
+          "cpu_busy": 0.9976331586493052,
+          "rays": 25339918,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-light.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000104,
+              "bvh_build": 7.333e-06,
+              "render": 2.45295275,
+              "render_cpu": 2.4471469999999997,
+              "output": 0.022665166,
+              "total": 2.475738125
+            },
+            "counters": {
+              "rays": 25339918,
+              "samples": 2880000,
+              "aabb_tests": 188366778,
+              "primitive_tests": 43362531
+            },
+            "memory": {
+              "peak_resident_bytes": 11780096,
+              "load_allocations": 193,
+              "load_allocated_bytes": 22082,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 10.330373465204334,
+              "msamples_per_s": 1.174095179778738,
+              "aabb_tests_per_ray": 7.433598561763302,
+              "primitive_tests_per_ray": 1.7112340695025139,
+              "cpu_busy": 0.9976331586493052
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000100042,
+          "bvh_build_s": 7.084e-06,
+          "render_s": 2.486501084,
+          "render_cpu_s": 2.481055,
+          "output_s": 0.023497542,
+          "total_s": 2.510114584,
+          "process_s": 2.517417292110622,
+          "mrays_per_s": 10.190994149592738,
+          "cpu_busy": 0.997809739945402,
+          "rays": 25339918,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 400,
+              "height": 225,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-light.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000100042,
+              "bvh_build": 7.084e-06,
+              "render": 2.486501084,
+              "render_cpu": 2.481055,
+              "output": 0.023497542,
+              "total": 2.510114584
+            },
+            "counters": {
+              "rays": 25339918,
+              "samples": 2880000,
+              "aabb_tests": 188366778,
+              "primitive_tests": 43362531
+            },
+            "memory": {
+              "peak_resident_bytes": 11747328,
+              "load_allocations": 193,
+              "load_allocated_bytes": 22082,
+              "render_allocations": 2,
+              "render_allocated_bytes": 2166000
+            },
+            "derived": {
+              "mrays_per_s": 10.190994149592738,
+              "msamples_per_s": 1.1582540697577273,
+              "aabb_tests_per_ray": 7.433598561763302,
+              "primitive_tests_per_ray": 1.7112340695025139,
+              "cpu_busy": 0.997809739945402
+            }
+          }
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.000108625,
+          "min": 0.000100042,
+          "max": 0.00013525,
+          "mean": 0.00011251659999999999,
+          "stdev": 1.382678620649065e-05,
+          "cv": 0.12288663367441471
+        },
+        "bvh_build_s": {
+          "median": 7.375e-06,
+          "min": 7.084e-06,
+          "max": 7.541e-06,
+          "mean": 7.3584000000000006e-06,
+          "stdev": 1.7297340836093852e-07,
+          "cv": 0.023506931990777684
+        },
+        "render_s": {
+          "median": 2.45295275,
+          "min": 2.443995833,
+          "max": 2.486501084,
+          "mean": 2.4566577584,
+          "stdev": 0.01747571038989366,
+          "cv": 0.0071136121139134334
+        },
+        "render_cpu_s": {
+          "median": 2.4471469999999997,
+          "min": 2.441164,
+          "max": 2.481055,
+          "mean": 2.4521729999999997,
+          "stdev": 0.0165416645625524,
+          "cv": 0.0067457167836659174
+        },
+        "output_s": {
+          "median": 0.022665166,
+          "min": 0.021998208,
+          "max": 0.024352625,
+          "mean": 0.0229806332,
+          "stdev": 0.0009438651555072359,
+          "cv": 0.0410721996775631
+        },
+        "total_s": {
+          "median": 2.475738125,
+          "min": 2.466688167,
+          "max": 2.510114584,
+          "mean": 2.4797668336000003,
+          "stdev": 0.017604047871140664,
+          "cv": 0.007099073845416344
+        },
+        "process_s": {
+          "median": 2.483152040746063,
+          "min": 2.4756872090511024,
+          "max": 2.517417292110622,
+          "mean": 2.4877305001020433,
+          "stdev": 0.017129791193983737,
+          "cv": 0.006885710165663482
+        },
+        "mrays_per_s": {
+          "median": 10.330373465204334,
+          "min": 10.190994149592738,
+          "max": 10.368232898701509,
+          "mean": 10.315208193625278,
+          "stdev": 0.07283304007167456,
+          "cv": 0.007060743584088282
+        },
+        "cpu_busy": {
+          "median": 0.997809739945402,
+          "min": 0.9975728275301958,
+          "max": 0.999026339328884,
+          "mean": 0.9981766751342713,
+          "stdev": 0.0006997057540076807,
+          "cv": 0.0007009838753380595
+        }
+      },
+      "rays": 25339918,
+      "aabb_tests_per_ray": 7.433598561763302,
+      "primitive_tests_per_ray": 1.7112340695025139,
+      "image": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-light.ppm",
+      "image_sha256": "065e78281b957b7c7dd7461c83eeaf91b23fbe407d7e2f02ceb07f08668fe203",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000604",
+      "correctness": {
+        "reference_sha256": "cb7540264ddc79b37a2e1a02266e8d28ff8865e53dd893dbfac868cd1f9ccce7",
+        "rmse": 0.19332346316692492,
+        "rmse_lowfreq": 0.0885002693238601,
+        "max_abs_diff": 1.0,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 11747328,
+        "load_allocations": 193,
+        "load_allocated_bytes": 22082,
+        "render_allocations": 2,
+        "render_allocated_bytes": 2166000
+      }
+    },
+    "mesh-small": {
+      "definition": {
+        "name": "mesh-small",
+        "scene": "scenes/bench_mesh.json",
+        "width": 200,
+        "height": 112,
+        "spp": 4,
+        "max_bounces": 4,
+        "seed": 42
+      },
+      "workload_hash": "ed41d7c6b5e5f4c13eab9f56130c743625746dc6927035d5a3c9358ff713c570",
+      "threads": 1,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.002525375,
+          "bvh_build_s": 0.0011205,
+          "render_s": 0.022709625,
+          "render_cpu_s": 0.022652,
+          "output_s": 0.005820917,
+          "total_s": 0.032181792,
+          "process_s": 0.039382750168442726,
+          "mrays_per_s": 7.520863950857841,
+          "cpu_busy": 0.9974625296542764,
+          "rays": 170796,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_mesh.json",
+              "width": 200,
+              "height": 112,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-small.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 2002
+            },
+            "bvh": {
+              "nodes": 2317,
+              "leaves": 1159,
+              "max_depth": 14,
+              "max_leaf_size": 4,
+              "memory_bytes": 90160
+            },
+            "timings_s": {
+              "scene_load": 0.002525375,
+              "bvh_build": 0.0011205,
+              "render": 0.022709625,
+              "render_cpu": 0.022652,
+              "output": 0.005820917,
+              "total": 0.032181792
+            },
+            "counters": {
+              "rays": 170796,
+              "samples": 89600,
+              "aabb_tests": 2114944,
+              "primitive_tests": 286854
+            },
+            "memory": {
+              "peak_resident_bytes": 10977280,
+              "load_allocations": 11109,
+              "load_allocated_bytes": 1047873,
+              "render_allocations": 2,
+              "render_allocated_bytes": 539056
+            },
+            "derived": {
+              "mrays_per_s": 7.520863950857841,
+              "msamples_per_s": 3.945463652526186,
+              "aabb_tests_per_ray": 12.382866109276565,
+              "primitive_tests_per_ray": 1.6795124007588,
+              "cpu_busy": 0.9974625296542764
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.002683875,
+          "bvh_build_s": 0.001133167,
+          "render_s": 0.023110833,
+          "render_cpu_s": 0.022956,
+          "output_s": 0.005701208,
+          "total_s": 0.032634875,
+          "process_s": 0.054292290937155485,
+          "mrays_per_s": 7.390300470779223,
+          "cpu_busy": 0.9933004145718157,
+          "rays": 170796,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_mesh.json",
+              "width": 200,
+              "height": 112,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-small.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 2002
+            },
+            "bvh": {
+              "nodes": 2317,
+              "leaves": 1159,
+              "max_depth": 14,
+              "max_leaf_size": 4,
+              "memory_bytes": 90160
+            },
+            "timings_s": {
+              "scene_load": 0.002683875,
+              "bvh_build": 0.001133167,
+              "render": 0.023110833,
+              "render_cpu": 0.022956,
+              "output": 0.005701208,
+              "total": 0.032634875
+            },
+            "counters": {
+              "rays": 170796,
+              "samples": 89600,
+              "aabb_tests": 2114944,
+              "primitive_tests": 286854
+            },
+            "memory": {
+              "peak_resident_bytes": 10944512,
+              "load_allocations": 11109,
+              "load_allocated_bytes": 1047873,
+              "render_allocations": 2,
+              "render_allocated_bytes": 539056
+            },
+            "derived": {
+              "mrays_per_s": 7.390300470779223,
+              "msamples_per_s": 3.876969731034792,
+              "aabb_tests_per_ray": 12.382866109276565,
+              "primitive_tests_per_ray": 1.6795124007588,
+              "cpu_busy": 0.9933004145718157
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.002508083,
+          "bvh_build_s": 0.001119625,
+          "render_s": 0.022897417,
+          "render_cpu_s": 0.022809000000000003,
+          "output_s": 0.005800792,
+          "total_s": 0.032331709,
+          "process_s": 0.0394809995777905,
+          "mrays_per_s": 7.4591819679922855,
+          "cpu_busy": 0.9961385600829998,
+          "rays": 170796,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_mesh.json",
+              "width": 200,
+              "height": 112,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-small.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 2002
+            },
+            "bvh": {
+              "nodes": 2317,
+              "leaves": 1159,
+              "max_depth": 14,
+              "max_leaf_size": 4,
+              "memory_bytes": 90160
+            },
+            "timings_s": {
+              "scene_load": 0.002508083,
+              "bvh_build": 0.001119625,
+              "render": 0.022897417,
+              "render_cpu": 0.022809000000000003,
+              "output": 0.005800792,
+              "total": 0.032331709
+            },
+            "counters": {
+              "rays": 170796,
+              "samples": 89600,
+              "aabb_tests": 2114944,
+              "primitive_tests": 286854
+            },
+            "memory": {
+              "peak_resident_bytes": 10977280,
+              "load_allocations": 11109,
+              "load_allocated_bytes": 1047873,
+              "render_allocations": 2,
+              "render_allocated_bytes": 539056
+            },
+            "derived": {
+              "mrays_per_s": 7.4591819679922855,
+              "msamples_per_s": 3.9131051332121873,
+              "aabb_tests_per_ray": 12.382866109276565,
+              "primitive_tests_per_ray": 1.6795124007588,
+              "cpu_busy": 0.9961385600829998
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.002560875,
+          "bvh_build_s": 0.001107583,
+          "render_s": 0.022594583,
+          "render_cpu_s": 0.02252,
+          "output_s": 0.006918542,
+          "total_s": 0.033188209,
+          "process_s": 0.042607749812304974,
+          "mrays_per_s": 7.559156989088933,
+          "cpu_busy": 0.9966990760573009,
+          "rays": 170796,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_mesh.json",
+              "width": 200,
+              "height": 112,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-small.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 2002
+            },
+            "bvh": {
+              "nodes": 2317,
+              "leaves": 1159,
+              "max_depth": 14,
+              "max_leaf_size": 4,
+              "memory_bytes": 90160
+            },
+            "timings_s": {
+              "scene_load": 0.002560875,
+              "bvh_build": 0.001107583,
+              "render": 0.022594583,
+              "render_cpu": 0.02252,
+              "output": 0.006918542,
+              "total": 0.033188209
+            },
+            "counters": {
+              "rays": 170796,
+              "samples": 89600,
+              "aabb_tests": 2114944,
+              "primitive_tests": 286854
+            },
+            "memory": {
+              "peak_resident_bytes": 11010048,
+              "load_allocations": 11109,
+              "load_allocated_bytes": 1047873,
+              "render_allocations": 2,
+              "render_allocated_bytes": 539056
+            },
+            "derived": {
+              "mrays_per_s": 7.559156989088933,
+              "msamples_per_s": 3.965552274188906,
+              "aabb_tests_per_ray": 12.382866109276565,
+              "primitive_tests_per_ray": 1.6795124007588,
+              "cpu_busy": 0.9966990760573009
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.002618542,
+          "bvh_build_s": 0.00118875,
+          "render_s": 0.0239715,
+          "render_cpu_s": 0.023855,
+          "output_s": 0.005871667,
+          "total_s": 0.033656459,
+          "process_s": 0.040735624730587006,
+          "mrays_per_s": 7.124960891058132,
+          "cpu_busy": 0.995140062157145,
+          "rays": 170796,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_mesh.json",
+              "width": 200,
+              "height": 112,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-small.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 2002
+            },
+            "bvh": {
+              "nodes": 2317,
+              "leaves": 1159,
+              "max_depth": 14,
+              "max_leaf_size": 4,
+              "memory_bytes": 90160
+            },
+            "timings_s": {
+              "scene_load": 0.002618542,
+              "bvh_build": 0.00118875,
+              "render": 0.0239715,
+              "render_cpu": 0.023855,
+              "output": 0.005871667,
+              "total": 0.033656459
+            },
+            "counters": {
+              "rays": 170796,
+              "samples": 89600,
+              "aabb_tests": 2114944,
+              "primitive_tests": 286854
+            },
+            "memory": {
+              "peak_resident_bytes": 11124736,
+              "load_allocations": 11109,
+              "load_allocated_bytes": 1047873,
+              "render_allocations": 2,
+              "render_allocated_bytes": 539056
+            },
+            "derived": {
+              "mrays_per_s": 7.124960891058132,
+              "msamples_per_s": 3.7377719375091254,
+              "aabb_tests_per_ray": 12.382866109276565,
+              "primitive_tests_per_ray": 1.6795124007588,
+              "cpu_busy": 0.995140062157145
+            }
+          }
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.002560875,
+          "min": 0.002508083,
+          "max": 0.002683875,
+          "mean": 0.0025793500000000002,
+          "stdev": 7.210253121076968e-05,
+          "cv": 0.027953760137542277
+        },
+        "bvh_build_s": {
+          "median": 0.0011205,
+          "min": 0.001107583,
+          "max": 0.00118875,
+          "mean": 0.001133925,
+          "stdev": 3.195691152943283e-05,
+          "cv": 0.028182561923789342
+        },
+        "render_s": {
+          "median": 0.022897417,
+          "min": 0.022594583,
+          "max": 0.0239715,
+          "mean": 0.0230567916,
+          "stdev": 0.0005475339329984941,
+          "cv": 0.023747186620643877
+        },
+        "render_cpu_s": {
+          "median": 0.022809000000000003,
+          "min": 0.02252,
+          "max": 0.023855,
+          "mean": 0.0229584,
+          "stdev": 0.0005273265591642439,
+          "cv": 0.022968785244801202
+        },
+        "output_s": {
+          "median": 0.005820917,
+          "min": 0.005701208,
+          "max": 0.006918542,
+          "mean": 0.0060226252,
+          "stdev": 0.0005046435558131104,
+          "cv": 0.08379129350654435
+        },
+        "total_s": {
+          "median": 0.032634875,
+          "min": 0.032181792,
+          "max": 0.033656459,
+          "mean": 0.032798608800000004,
+          "stdev": 0.0006150126882318772,
+          "cv": 0.018751182160868882
+        },
+        "process_s": {
+          "median": 0.040735624730587006,
+          "min": 0.039382750168442726,
+          "max": 0.054292290937155485,
+          "mean": 0.043299883045256136,
+          "stdev": 0.0062812280107294935,
+          "cv": 0.14506339437832858
+        },
+        "mrays_per_s": {
+          "median": 7.4591819679922855,
+          "min": 7.124960891058132,
+          "max": 7.559156989088933,
+          "mean": 7.410892853955284,
+          "stdev": 0.17218367235778131,
+          "cv": 0.023233863415780567
+        },
+        "cpu_busy": {
+          "median": 0.9961385600829998,
+          "min": 0.9933004145718157,
+          "max": 0.9974625296542764,
+          "mean": 0.9957481285047075,
+          "stdev": 0.0016091113655574685,
+          "cv": 0.0016159823146982308
+        }
+      },
+      "rays": 170796,
+      "aabb_tests_per_ray": 12.382866109276565,
+      "primitive_tests_per_ray": 1.6795124007588,
+      "image": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-small.ppm",
+      "image_sha256": "5b3bf9014c6ec41d4b2568e10d6d063d73a4157ffc35d649451c7b8946dfc0fb",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000604",
+      "correctness": {
+        "reference_sha256": "796eb0b23e772231f13be5e8d9f19fc76f6bc9d24e45efbbbba1e3eac0b543c5",
+        "rmse": 0.04380880852396649,
+        "rmse_lowfreq": 0.011435836438633199,
+        "max_abs_diff": 0.5490196078431373,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 11124736,
+        "load_allocations": 11109,
+        "load_allocated_bytes": 1047873,
+        "render_allocations": 2,
+        "render_allocated_bytes": 539056
+      }
+    },
+    "mesh-teapot": {
+      "definition": {
+        "name": "mesh-teapot",
+        "scene": "scenes/bench_teapot.json",
+        "width": 160,
+        "height": 90,
+        "spp": 4,
+        "max_bounces": 4,
+        "seed": 42
+      },
+      "workload_hash": "6b0aca905dee22f8fab4a2d0f8f65e7db05c091151e609152a76a576d09d63d2",
+      "threads": 1,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.01136025,
+          "bvh_build_s": 0.008522875,
+          "render_s": 0.022311291,
+          "render_cpu_s": 0.021802000000000005,
+          "output_s": 0.0039375,
+          "total_s": 0.04614175,
+          "process_s": 0.05337854102253914,
+          "mrays_per_s": 5.658300992085128,
+          "cpu_busy": 0.9771733961965717,
+          "rays": 126244,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_teapot.json",
+              "width": 160,
+              "height": 90,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-teapot.ppm"
+            },
+            "scene": {
+              "objects": 4,
+              "primitives": 15707
+            },
+            "bvh": {
+              "nodes": 13629,
+              "leaves": 6815,
+              "max_depth": 21,
+              "max_leaf_size": 4,
+              "memory_bytes": 561784
+            },
+            "timings_s": {
+              "scene_load": 0.01136025,
+              "bvh_build": 0.008522875,
+              "render": 0.022311291,
+              "render_cpu": 0.021802000000000005,
+              "output": 0.0039375,
+              "total": 0.04614175
+            },
+            "counters": {
+              "rays": 126244,
+              "samples": 57600,
+              "aabb_tests": 1843140,
+              "primitive_tests": 293634
+            },
+            "memory": {
+              "peak_resident_bytes": 17596416,
+              "load_allocations": 78634,
+              "load_allocated_bytes": 7665267,
+              "render_allocations": 2,
+              "render_allocated_bytes": 346560
+            },
+            "derived": {
+              "mrays_per_s": 5.658300992085128,
+              "msamples_per_s": 2.5816524915568535,
+              "aabb_tests_per_ray": 14.59982256582491,
+              "primitive_tests_per_ray": 2.3259244003675423,
+              "cpu_busy": 0.9771733961965717
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.011559583,
+          "bvh_build_s": 0.00875275,
+          "render_s": 0.020953083,
+          "render_cpu_s": 0.020905,
+          "output_s": 0.003842833,
+          "total_s": 0.045122208,
+          "process_s": 0.052936042193323374,
+          "mrays_per_s": 6.02507993692384,
+          "cpu_busy": 0.9977052064366851,
+          "rays": 126244,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_teapot.json",
+              "width": 160,
+              "height": 90,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-teapot.ppm"
+            },
+            "scene": {
+              "objects": 4,
+              "primitives": 15707
+            },
+            "bvh": {
+              "nodes": 13629,
+              "leaves": 6815,
+              "max_depth": 21,
+              "max_leaf_size": 4,
+              "memory_bytes": 561784
+            },
+            "timings_s": {
+              "scene_load": 0.011559583,
+              "bvh_build": 0.00875275,
+              "render": 0.020953083,
+              "render_cpu": 0.020905,
+              "output": 0.003842833,
+              "total": 0.045122208
+            },
+            "counters": {
+              "rays": 126244,
+              "samples": 57600,
+              "aabb_tests": 1843140,
+              "primitive_tests": 293634
+            },
+            "memory": {
+              "peak_resident_bytes": 16859136,
+              "load_allocations": 78634,
+              "load_allocated_bytes": 7665267,
+              "render_allocations": 2,
+              "render_allocated_bytes": 346560
+            },
+            "derived": {
+              "mrays_per_s": 6.02507993692384,
+              "msamples_per_s": 2.748998798887973,
+              "aabb_tests_per_ray": 14.59982256582491,
+              "primitive_tests_per_ray": 2.3259244003675423,
+              "cpu_busy": 0.9977052064366851
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.011174417,
+          "bvh_build_s": 0.008521084,
+          "render_s": 0.019668875,
+          "render_cpu_s": 0.019672000000000002,
+          "output_s": 0.003881958,
+          "total_s": 0.043252542,
+          "process_s": 0.050524959340691566,
+          "mrays_per_s": 6.418465723128547,
+          "cpu_busy": 1.0001588804646937,
+          "rays": 126244,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_teapot.json",
+              "width": 160,
+              "height": 90,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-teapot.ppm"
+            },
+            "scene": {
+              "objects": 4,
+              "primitives": 15707
+            },
+            "bvh": {
+              "nodes": 13629,
+              "leaves": 6815,
+              "max_depth": 21,
+              "max_leaf_size": 4,
+              "memory_bytes": 561784
+            },
+            "timings_s": {
+              "scene_load": 0.011174417,
+              "bvh_build": 0.008521084,
+              "render": 0.019668875,
+              "render_cpu": 0.019672000000000002,
+              "output": 0.003881958,
+              "total": 0.043252542
+            },
+            "counters": {
+              "rays": 126244,
+              "samples": 57600,
+              "aabb_tests": 1843140,
+              "primitive_tests": 293634
+            },
+            "memory": {
+              "peak_resident_bytes": 16416768,
+              "load_allocations": 78634,
+              "load_allocated_bytes": 7665267,
+              "render_allocations": 2,
+              "render_allocated_bytes": 346560
+            },
+            "derived": {
+              "mrays_per_s": 6.418465723128547,
+              "msamples_per_s": 2.928484725232124,
+              "aabb_tests_per_ray": 14.59982256582491,
+              "primitive_tests_per_ray": 2.3259244003675423,
+              "cpu_busy": 1.0001588804646937
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.011081916,
+          "bvh_build_s": 0.008595417,
+          "render_s": 0.021833458,
+          "render_cpu_s": 0.021204999999999995,
+          "output_s": 0.003981084,
+          "total_s": 0.045498417,
+          "process_s": 0.052488208282738924,
+          "mrays_per_s": 5.782134923382269,
+          "cpu_busy": 0.9712158284775593,
+          "rays": 126244,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_teapot.json",
+              "width": 160,
+              "height": 90,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-teapot.ppm"
+            },
+            "scene": {
+              "objects": 4,
+              "primitives": 15707
+            },
+            "bvh": {
+              "nodes": 13629,
+              "leaves": 6815,
+              "max_depth": 21,
+              "max_leaf_size": 4,
+              "memory_bytes": 561784
+            },
+            "timings_s": {
+              "scene_load": 0.011081916,
+              "bvh_build": 0.008595417,
+              "render": 0.021833458,
+              "render_cpu": 0.021204999999999995,
+              "output": 0.003981084,
+              "total": 0.045498417
+            },
+            "counters": {
+              "rays": 126244,
+              "samples": 57600,
+              "aabb_tests": 1843140,
+              "primitive_tests": 293634
+            },
+            "memory": {
+              "peak_resident_bytes": 15876096,
+              "load_allocations": 78634,
+              "load_allocated_bytes": 7665267,
+              "render_allocations": 2,
+              "render_allocated_bytes": 346560
+            },
+            "derived": {
+              "mrays_per_s": 5.782134923382269,
+              "msamples_per_s": 2.6381528752797654,
+              "aabb_tests_per_ray": 14.59982256582491,
+              "primitive_tests_per_ray": 2.3259244003675423,
+              "cpu_busy": 0.9712158284775593
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.011582209,
+          "bvh_build_s": 0.008822292,
+          "render_s": 0.020472041,
+          "render_cpu_s": 0.020420999999999998,
+          "output_s": 0.003828417,
+          "total_s": 0.044715959,
+          "process_s": 0.05191016709432006,
+          "mrays_per_s": 6.166654316489499,
+          "cpu_busy": 0.997506794754856,
+          "rays": 126244,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_teapot.json",
+              "width": 160,
+              "height": 90,
+              "samples_per_pixel": 4,
+              "max_bounces": 4,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-teapot.ppm"
+            },
+            "scene": {
+              "objects": 4,
+              "primitives": 15707
+            },
+            "bvh": {
+              "nodes": 13629,
+              "leaves": 6815,
+              "max_depth": 21,
+              "max_leaf_size": 4,
+              "memory_bytes": 561784
+            },
+            "timings_s": {
+              "scene_load": 0.011582209,
+              "bvh_build": 0.008822292,
+              "render": 0.020472041,
+              "render_cpu": 0.020420999999999998,
+              "output": 0.003828417,
+              "total": 0.044715959
+            },
+            "counters": {
+              "rays": 126244,
+              "samples": 57600,
+              "aabb_tests": 1843140,
+              "primitive_tests": 293634
+            },
+            "memory": {
+              "peak_resident_bytes": 18055168,
+              "load_allocations": 78634,
+              "load_allocated_bytes": 7665267,
+              "render_allocations": 2,
+              "render_allocated_bytes": 346560
+            },
+            "derived": {
+              "mrays_per_s": 6.166654316489499,
+              "msamples_per_s": 2.8135934272503658,
+              "aabb_tests_per_ray": 14.59982256582491,
+              "primitive_tests_per_ray": 2.3259244003675423,
+              "cpu_busy": 0.997506794754856
+            }
+          }
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.01136025,
+          "min": 0.011081916,
+          "max": 0.011582209,
+          "mean": 0.011351675,
+          "stdev": 0.0002239617762532254,
+          "cv": 0.01972940348038729
+        },
+        "bvh_build_s": {
+          "median": 0.008595417,
+          "min": 0.008521084,
+          "max": 0.008822292,
+          "mean": 0.0086428836,
+          "stdev": 0.00013761203125926212,
+          "cv": 0.015922004463795176
+        },
+        "render_s": {
+          "median": 0.020953083,
+          "min": 0.019668875,
+          "max": 0.022311291,
+          "mean": 0.0210477496,
+          "stdev": 0.0010554112799211505,
+          "cv": 0.05014366381103045
+        },
+        "render_cpu_s": {
+          "median": 0.020905,
+          "min": 0.019672000000000002,
+          "max": 0.021802000000000005,
+          "mean": 0.020801,
+          "stdev": 0.0008054616688583019,
+          "cv": 0.0387222570481372
+        },
+        "output_s": {
+          "median": 0.003881958,
+          "min": 0.003828417,
+          "max": 0.003981084,
+          "mean": 0.0038943584000000002,
+          "stdev": 6.430286219368469e-05,
+          "cv": 0.016511798758348663
+        },
+        "total_s": {
+          "median": 0.045122208,
+          "min": 0.043252542,
+          "max": 0.04614175,
+          "mean": 0.0449461752,
+          "stdev": 0.0010824452145054282,
+          "cv": 0.024083144109344107
+        },
+        "process_s": {
+          "median": 0.052488208282738924,
+          "min": 0.050524959340691566,
+          "max": 0.05337854102253914,
+          "mean": 0.052247583586722615,
+          "stdev": 0.0011059186680452103,
+          "cv": 0.02116688643044252
+        },
+        "mrays_per_s": {
+          "median": 6.02507993692384,
+          "min": 5.658300992085128,
+          "max": 6.418465723128547,
+          "mean": 6.010127178401857,
+          "stdev": 0.30299621729566417,
+          "cv": 0.05041427715282282
+        },
+        "cpu_busy": {
+          "median": 0.997506794754856,
+          "min": 0.9712158284775593,
+          "max": 1.0001588804646937,
+          "mean": 0.9887520212660732,
+          "stdev": 0.013495412519929962,
+          "cv": 0.013648935455676147
+        }
+      },
+      "rays": 126244,
+      "aabb_tests_per_ray": 14.59982256582491,
+      "primitive_tests_per_ray": 2.3259244003675423,
+      "image": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-teapot.ppm",
+      "image_sha256": "1a5d5f3541df7cc3907ea4555cf7c6e02416fde75734434bf665c0a362cdfea8",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000604",
+      "correctness": {
+        "reference_sha256": "a90d69327058e6ae61f8c2097d83223ad30f7354a73b1b2f963ccd3ee47bd801",
+        "rmse": 0.08765075481347247,
+        "rmse_lowfreq": 0.02811773730268701,
+        "max_abs_diff": 0.6588235294117647,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 18055168,
+        "load_allocations": 78634,
+        "load_allocated_bytes": 7665267,
+        "render_allocations": 2,
+        "render_allocated_bytes": 346560
+      }
+    },
+    "spheres-many": {
+      "definition": {
+        "name": "spheres-many",
+        "scene": "scenes/bench_spheres_many.json",
+        "width": 320,
+        "height": 180,
+        "spp": 16,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "f435335d7771405ea0a95353abbb8280a6433a7f7719b8677848d2335916267a",
+      "threads": 1,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.000905541,
+          "bvh_build_s": 0.000290083,
+          "render_s": 0.263236834,
+          "render_cpu_s": 0.26263299999999995,
+          "output_s": 0.015683667,
+          "total_s": 0.280122208,
+          "process_s": 0.2877458753064275,
+          "mrays_per_s": 8.167432221890346,
+          "cpu_busy": 0.9977061188936802,
+          "rays": 2149969,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_spheres_many.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-many.ppm"
+            },
+            "scene": {
+              "objects": 474,
+              "primitives": 474
+            },
+            "bvh": {
+              "nodes": 947,
+              "leaves": 474,
+              "max_depth": 13,
+              "max_leaf_size": 4,
+              "memory_bytes": 34096
+            },
+            "timings_s": {
+              "scene_load": 0.000905541,
+              "bvh_build": 0.000290083,
+              "render": 0.263236834,
+              "render_cpu": 0.26263299999999995,
+              "output": 0.015683667,
+              "total": 0.280122208
+            },
+            "counters": {
+              "rays": 2149969,
+              "samples": 921600,
+              "aabb_tests": 42663179,
+              "primitive_tests": 2827882
+            },
+            "memory": {
+              "peak_resident_bytes": 11599872,
+              "load_allocations": 5599,
+              "load_allocated_bytes": 800430,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 8.167432221890346,
+              "msamples_per_s": 3.5010297988920507,
+              "aabb_tests_per_ray": 19.84362518715386,
+              "primitive_tests_per_ray": 1.315312918465336,
+              "cpu_busy": 0.9977061188936802
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000931208,
+          "bvh_build_s": 0.000287334,
+          "render_s": 0.262921625,
+          "render_cpu_s": 0.261932,
+          "output_s": 0.015981625,
+          "total_s": 0.280130917,
+          "process_s": 0.28749637492001057,
+          "mrays_per_s": 8.177223916062438,
+          "cpu_busy": 0.9962360456276657,
+          "rays": 2149969,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_spheres_many.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-many.ppm"
+            },
+            "scene": {
+              "objects": 474,
+              "primitives": 474
+            },
+            "bvh": {
+              "nodes": 947,
+              "leaves": 474,
+              "max_depth": 13,
+              "max_leaf_size": 4,
+              "memory_bytes": 34096
+            },
+            "timings_s": {
+              "scene_load": 0.000931208,
+              "bvh_build": 0.000287334,
+              "render": 0.262921625,
+              "render_cpu": 0.261932,
+              "output": 0.015981625,
+              "total": 0.280130917
+            },
+            "counters": {
+              "rays": 2149969,
+              "samples": 921600,
+              "aabb_tests": 42663179,
+              "primitive_tests": 2827882
+            },
+            "memory": {
+              "peak_resident_bytes": 11632640,
+              "load_allocations": 5599,
+              "load_allocated_bytes": 800430,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 8.177223916062438,
+              "msamples_per_s": 3.5052270805035532,
+              "aabb_tests_per_ray": 19.84362518715386,
+              "primitive_tests_per_ray": 1.315312918465336,
+              "cpu_busy": 0.9962360456276657
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000924667,
+          "bvh_build_s": 0.000281209,
+          "render_s": 0.260624292,
+          "render_cpu_s": 0.26018,
+          "output_s": 0.01446,
+          "total_s": 0.276298875,
+          "process_s": 0.28338625002652407,
+          "mrays_per_s": 8.249303944392107,
+          "cpu_busy": 0.9982952778630475,
+          "rays": 2149969,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_spheres_many.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-many.ppm"
+            },
+            "scene": {
+              "objects": 474,
+              "primitives": 474
+            },
+            "bvh": {
+              "nodes": 947,
+              "leaves": 474,
+              "max_depth": 13,
+              "max_leaf_size": 4,
+              "memory_bytes": 34096
+            },
+            "timings_s": {
+              "scene_load": 0.000924667,
+              "bvh_build": 0.000281209,
+              "render": 0.260624292,
+              "render_cpu": 0.26018,
+              "output": 0.01446,
+              "total": 0.276298875
+            },
+            "counters": {
+              "rays": 2149969,
+              "samples": 921600,
+              "aabb_tests": 42663179,
+              "primitive_tests": 2827882
+            },
+            "memory": {
+              "peak_resident_bytes": 11599872,
+              "load_allocations": 5599,
+              "load_allocated_bytes": 800430,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 8.249303944392107,
+              "msamples_per_s": 3.5361247139618133,
+              "aabb_tests_per_ray": 19.84362518715386,
+              "primitive_tests_per_ray": 1.315312918465336,
+              "cpu_busy": 0.9982952778630475
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000911208,
+          "bvh_build_s": 0.000280333,
+          "render_s": 0.261604791,
+          "render_cpu_s": 0.261013,
+          "output_s": 0.014450625,
+          "total_s": 0.277257542,
+          "process_s": 0.28451491706073284,
+          "mrays_per_s": 8.218385419401589,
+          "cpu_busy": 0.9977378434174013,
+          "rays": 2149969,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_spheres_many.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-many.ppm"
+            },
+            "scene": {
+              "objects": 474,
+              "primitives": 474
+            },
+            "bvh": {
+              "nodes": 947,
+              "leaves": 474,
+              "max_depth": 13,
+              "max_leaf_size": 4,
+              "memory_bytes": 34096
+            },
+            "timings_s": {
+              "scene_load": 0.000911208,
+              "bvh_build": 0.000280333,
+              "render": 0.261604791,
+              "render_cpu": 0.261013,
+              "output": 0.014450625,
+              "total": 0.277257542
+            },
+            "counters": {
+              "rays": 2149969,
+              "samples": 921600,
+              "aabb_tests": 42663179,
+              "primitive_tests": 2827882
+            },
+            "memory": {
+              "peak_resident_bytes": 11632640,
+              "load_allocations": 5599,
+              "load_allocated_bytes": 800430,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 8.218385419401589,
+              "msamples_per_s": 3.5228712611765585,
+              "aabb_tests_per_ray": 19.84362518715386,
+              "primitive_tests_per_ray": 1.315312918465336,
+              "cpu_busy": 0.9977378434174013
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.000989833,
+          "bvh_build_s": 0.000306375,
+          "render_s": 0.263662375,
+          "render_cpu_s": 0.26282,
+          "output_s": 0.014444,
+          "total_s": 0.27940875,
+          "process_s": 0.28722329204902053,
+          "mrays_per_s": 8.154250298321859,
+          "cpu_busy": 0.9968050997037404,
+          "rays": 2149969,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_spheres_many.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-many.ppm"
+            },
+            "scene": {
+              "objects": 474,
+              "primitives": 474
+            },
+            "bvh": {
+              "nodes": 947,
+              "leaves": 474,
+              "max_depth": 13,
+              "max_leaf_size": 4,
+              "memory_bytes": 34096
+            },
+            "timings_s": {
+              "scene_load": 0.000989833,
+              "bvh_build": 0.000306375,
+              "render": 0.263662375,
+              "render_cpu": 0.26282,
+              "output": 0.014444,
+              "total": 0.27940875
+            },
+            "counters": {
+              "rays": 2149969,
+              "samples": 921600,
+              "aabb_tests": 42663179,
+              "primitive_tests": 2827882
+            },
+            "memory": {
+              "peak_resident_bytes": 11632640,
+              "load_allocations": 5599,
+              "load_allocated_bytes": 800430,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 8.154250298321859,
+              "msamples_per_s": 3.495379270553866,
+              "aabb_tests_per_ray": 19.84362518715386,
+              "primitive_tests_per_ray": 1.315312918465336,
+              "cpu_busy": 0.9968050997037404
+            }
+          }
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.000924667,
+          "min": 0.000905541,
+          "max": 0.000989833,
+          "mean": 0.0009324914000000001,
+          "stdev": 3.365350879626077e-05,
+          "cv": 0.036089886508616345
+        },
+        "bvh_build_s": {
+          "median": 0.000287334,
+          "min": 0.000280333,
+          "max": 0.000306375,
+          "mean": 0.0002890668,
+          "stdev": 1.050753692356111e-05,
+          "cv": 0.03634985727714532
+        },
+        "render_s": {
+          "median": 0.262921625,
+          "min": 0.260624292,
+          "max": 0.263662375,
+          "mean": 0.2624099834,
+          "stdev": 0.001260056778321242,
+          "cv": 0.0048018629550404595
+        },
+        "render_cpu_s": {
+          "median": 0.261932,
+          "min": 0.26018,
+          "max": 0.26282,
+          "mean": 0.2617156,
+          "stdev": 0.001113537740716479,
+          "cv": 0.004254762577074042
+        },
+        "output_s": {
+          "median": 0.01446,
+          "min": 0.014444,
+          "max": 0.015981625,
+          "mean": 0.015003983399999999,
+          "stdev": 0.0007637829797725915,
+          "cv": 0.05090534689425153
+        },
+        "total_s": {
+          "median": 0.27940875,
+          "min": 0.276298875,
+          "max": 0.280130917,
+          "mean": 0.2786436584,
+          "stdev": 0.0017608762084960006,
+          "cv": 0.006319455531868658
+        },
+        "process_s": {
+          "median": 0.28722329204902053,
+          "min": 0.28338625002652407,
+          "max": 0.2877458753064275,
+          "mean": 0.2860733418725431,
+          "stdev": 0.0019870786995633753,
+          "cv": 0.00694604637592795
+        },
+        "mrays_per_s": {
+          "median": 8.177223916062438,
+          "min": 8.154250298321859,
+          "max": 8.249303944392107,
+          "mean": 8.193319160013669,
+          "stdev": 0.03942771816484832,
+          "cv": 0.004812178971041395
+        },
+        "cpu_busy": {
+          "median": 0.9977061188936802,
+          "min": 0.9962360456276657,
+          "max": 0.9982952778630475,
+          "mean": 0.9973560771011071,
+          "stdev": 0.000822863816488257,
+          "cv": 0.0008250451723119536
+        }
+      },
+      "rays": 2149969,
+      "aabb_tests_per_ray": 19.84362518715386,
+      "primitive_tests_per_ray": 1.315312918465336,
+      "image": "benchmarks/out/2026-12-05_2bc664d_chapter-a/spheres-many.ppm",
+      "image_sha256": "a8b872734cd60bd427cde3a629301959e079ad806e8a6cd7d72d43b9565ba1d3",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000604",
+      "correctness": {
+        "reference_sha256": "a5075c8f17158024d3dbedd95781902e1af897278b3ccd53d6250790f58da702",
+        "rmse": 0.02089729597536771,
+        "rmse_lowfreq": 0.005124161795750804,
+        "max_abs_diff": 0.3137254901960784,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 11632640,
+        "load_allocations": 5599,
+        "load_allocated_bytes": 800430,
+        "render_allocations": 2,
+        "render_allocated_bytes": 1386240
+      }
+    },
+    "mesh-bunny": {
+      "definition": {
+        "name": "mesh-bunny",
+        "scene": "scenes/bench_bunny.json",
+        "width": 320,
+        "height": 180,
+        "spp": 16,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "c3617b737467a47337d2816dbef745725f277802e5784468d59d3f78ccff45fa",
+      "threads": 1,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.382342584,
+          "bvh_build_s": 0.186740792,
+          "render_s": 0.589446583,
+          "render_cpu_s": 0.588843,
+          "output_s": 0.013984916,
+          "total_s": 1.172530875,
+          "process_s": 1.1830189996398985,
+          "mrays_per_s": 3.3067661366017282,
+          "cpu_busy": 0.9989760174757006,
+          "rays": 1949162,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-bunny.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.382342584,
+              "bvh_build": 0.186740792,
+              "render": 0.589446583,
+              "render_cpu": 0.588843,
+              "output": 0.013984916,
+              "total": 1.172530875
+            },
+            "counters": {
+              "rays": 1949162,
+              "samples": 921600,
+              "aabb_tests": 51671560,
+              "primitive_tests": 4417542
+            },
+            "memory": {
+              "peak_resident_bytes": 170164224,
+              "load_allocations": 2017169,
+              "load_allocated_bytes": 217125342,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 3.3067661366017282,
+              "msamples_per_s": 1.5635004537807289,
+              "aabb_tests_per_ray": 26.509628240238627,
+              "primitive_tests_per_ray": 2.2663801161730017,
+              "cpu_busy": 0.9989760174757006
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.3835015,
+          "bvh_build_s": 0.189509416,
+          "render_s": 0.588110959,
+          "render_cpu_s": 0.587606,
+          "output_s": 0.013996958,
+          "total_s": 1.175133,
+          "process_s": 1.1879850002005696,
+          "mrays_per_s": 3.3142759375106285,
+          "cpu_busy": 0.9991413882154846,
+          "rays": 1949162,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-bunny.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.3835015,
+              "bvh_build": 0.189509416,
+              "render": 0.588110959,
+              "render_cpu": 0.587606,
+              "output": 0.013996958,
+              "total": 1.175133
+            },
+            "counters": {
+              "rays": 1949162,
+              "samples": 921600,
+              "aabb_tests": 51671560,
+              "primitive_tests": 4417542
+            },
+            "memory": {
+              "peak_resident_bytes": 171360256,
+              "load_allocations": 2017169,
+              "load_allocated_bytes": 217125342,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 3.3142759375106285,
+              "msamples_per_s": 1.5670512271477668,
+              "aabb_tests_per_ray": 26.509628240238627,
+              "primitive_tests_per_ray": 2.2663801161730017,
+              "cpu_busy": 0.9991413882154846
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.385657083,
+          "bvh_build_s": 0.188580125,
+          "render_s": 0.587835,
+          "render_cpu_s": 0.587331,
+          "output_s": 0.01583975,
+          "total_s": 1.17792675,
+          "process_s": 1.1880333330482244,
+          "mrays_per_s": 3.31583182355593,
+          "cpu_busy": 0.9991426165505627,
+          "rays": 1949162,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-bunny.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.385657083,
+              "bvh_build": 0.188580125,
+              "render": 0.587835,
+              "render_cpu": 0.587331,
+              "output": 0.01583975,
+              "total": 1.17792675
+            },
+            "counters": {
+              "rays": 1949162,
+              "samples": 921600,
+              "aabb_tests": 51671560,
+              "primitive_tests": 4417542
+            },
+            "memory": {
+              "peak_resident_bytes": 173883392,
+              "load_allocations": 2017169,
+              "load_allocated_bytes": 217125342,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 3.31583182355593,
+              "msamples_per_s": 1.56778687897114,
+              "aabb_tests_per_ray": 26.509628240238627,
+              "primitive_tests_per_ray": 2.2663801161730017,
+              "cpu_busy": 0.9991426165505627
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.391413375,
+          "bvh_build_s": 0.192728333,
+          "render_s": 0.605546791,
+          "render_cpu_s": 0.6047459999999999,
+          "output_s": 0.014295375,
+          "total_s": 1.203997625,
+          "process_s": 1.2153549590148032,
+          "mrays_per_s": 3.218846221249317,
+          "cpu_busy": 0.9986775737037964,
+          "rays": 1949162,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-bunny.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.391413375,
+              "bvh_build": 0.192728333,
+              "render": 0.605546791,
+              "render_cpu": 0.6047459999999999,
+              "output": 0.014295375,
+              "total": 1.203997625
+            },
+            "counters": {
+              "rays": 1949162,
+              "samples": 921600,
+              "aabb_tests": 51671560,
+              "primitive_tests": 4417542
+            },
+            "memory": {
+              "peak_resident_bytes": 170000384,
+              "load_allocations": 2017169,
+              "load_allocated_bytes": 217125342,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 3.218846221249317,
+              "msamples_per_s": 1.5219302846573917,
+              "aabb_tests_per_ray": 26.509628240238627,
+              "primitive_tests_per_ray": 2.2663801161730017,
+              "cpu_busy": 0.9986775737037964
+            }
+          }
+        },
+        {
+          "scene_load_s": 0.384563875,
+          "bvh_build_s": 0.187039584,
+          "render_s": 0.602383709,
+          "render_cpu_s": 0.6013299999999999,
+          "output_s": 0.016745625,
+          "total_s": 1.190744375,
+          "process_s": 1.2022230406291783,
+          "mrays_per_s": 3.2357481965037667,
+          "cpu_busy": 0.9982507677676918,
+          "rays": 1949162,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cpu",
+            "build": {
+              "type": "Release",
+              "compiler": "AppleClang 17.0.0.17000604"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 320,
+              "height": 180,
+              "samples_per_pixel": 16,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 1,
+              "tile_size": 16,
+              "output": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-bunny.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.384563875,
+              "bvh_build": 0.187039584,
+              "render": 0.602383709,
+              "render_cpu": 0.6013299999999999,
+              "output": 0.016745625,
+              "total": 1.190744375
+            },
+            "counters": {
+              "rays": 1949162,
+              "samples": 921600,
+              "aabb_tests": 51671560,
+              "primitive_tests": 4417542
+            },
+            "memory": {
+              "peak_resident_bytes": 167772160,
+              "load_allocations": 2017169,
+              "load_allocated_bytes": 217125342,
+              "render_allocations": 2,
+              "render_allocated_bytes": 1386240
+            },
+            "derived": {
+              "mrays_per_s": 3.2357481965037667,
+              "msamples_per_s": 1.529921852518093,
+              "aabb_tests_per_ray": 26.509628240238627,
+              "primitive_tests_per_ray": 2.2663801161730017,
+              "cpu_busy": 0.9982507677676918
+            }
+          }
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.384563875,
+          "min": 0.382342584,
+          "max": 0.391413375,
+          "mean": 0.3854956834,
+          "stdev": 0.0035295960766430984,
+          "cv": 0.009155993772777737
+        },
+        "bvh_build_s": {
+          "median": 0.188580125,
+          "min": 0.186740792,
+          "max": 0.192728333,
+          "mean": 0.18891965,
+          "stdev": 0.002410976861325615,
+          "cv": 0.01276191683250321
+        },
+        "render_s": {
+          "median": 0.589446583,
+          "min": 0.587835,
+          "max": 0.605546791,
+          "mean": 0.5946646084,
+          "stdev": 0.008585279154505982,
+          "cv": 0.0144371785931661
+        },
+        "render_cpu_s": {
+          "median": 0.588843,
+          "min": 0.587331,
+          "max": 0.6047459999999999,
+          "mean": 0.5939712,
+          "stdev": 0.008383834367400103,
+          "cv": 0.014114883629711512
+        },
+        "output_s": {
+          "median": 0.014295375,
+          "min": 0.013984916,
+          "max": 0.016745625,
+          "mean": 0.014972524800000001,
+          "stdev": 0.001253155760619445,
+          "cv": 0.08369702353870503
+        },
+        "total_s": {
+          "median": 1.17792675,
+          "min": 1.172530875,
+          "max": 1.203997625,
+          "mean": 1.184066525,
+          "stdev": 0.013156921702389654,
+          "cv": 0.011111640625419804
+        },
+        "process_s": {
+          "median": 1.1880333330482244,
+          "min": 1.1830189996398985,
+          "max": 1.2153549590148032,
+          "mean": 1.1953230665065349,
+          "stdev": 0.013297216370528225,
+          "cv": 0.011124370258653858
+        },
+        "mrays_per_s": {
+          "median": 3.3067661366017282,
+          "min": 3.218846221249317,
+          "max": 3.31583182355593,
+          "mean": 3.2782936630842743,
+          "stdev": 0.04706015931752954,
+          "cv": 0.014355077413429323
+        },
+        "cpu_busy": {
+          "median": 0.9989760174757006,
+          "min": 0.9982507677676918,
+          "max": 0.9991426165505627,
+          "mean": 0.9988376727426471,
+          "stdev": 0.0003789664336912882,
+          "cv": 0.00037940742928799177
+        }
+      },
+      "rays": 1949162,
+      "aabb_tests_per_ray": 26.509628240238627,
+      "primitive_tests_per_ray": 2.2663801161730017,
+      "image": "benchmarks/out/2026-12-05_2bc664d_chapter-a/mesh-bunny.ppm",
+      "image_sha256": "bfa0ea9be84647f891974b60d6fb714adbffd8c7bdd2ccc6c8fa1972b33f73d8",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "AppleClang 17.0.0.17000604",
+      "correctness": {
+        "reference_sha256": "3c678f867622b9dad0d2ee13d6c86b926c799942843a62db907d9ef8bfc26dbb",
+        "rmse": 0.014115755743561314,
+        "rmse_lowfreq": 0.0033563403413740095,
+        "max_abs_diff": 0.22745098039215683,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 167772160,
+        "load_allocations": 2017169,
+        "load_allocated_bytes": 217125342,
+        "render_allocations": 2,
+        "render_allocated_bytes": 1386240
+      }
+    }
+  }
+}

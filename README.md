@@ -13,6 +13,8 @@ Builds are defined as presets in `CMakePresets.json`:
 | `debug`   | `build/debug`   | tests, with assertions enabled                            |
 | `release` | `build/release` | normal runs and **all benchmark numbers** (`-O3`)         |
 | `profile` | `build/profile` | profilers: release optimization plus symbols and frame pointers |
+| `tsan`    | `build/tsan`    | tests under ThreadSanitizer                               |
+| `cuda-debug`, `cuda-release` | `build/cuda-*` | as `debug`/`release`, plus the CUDA backend (Linux only) |
 
 ```sh
 cmake --preset release
@@ -21,6 +23,40 @@ cmake --build --preset release
 
 Always benchmark the `release` (or `profile`) build. A plain `cmake -S . -B build`
 has no build type, so it compiles without any optimization flags.
+
+### Platforms
+
+The CPU renderer builds and runs on macOS and Linux from the same sources.
+CUDA is optional: `PATHTRACER_CUDA` is `OFF` unless a `cuda-*` preset turns it on.
+The CUDA backend is not implemented yet, so for now `--backend cuda` exits with an error.
+
+- **macOS:** `brew install cmake boost`. Profiling uses Instruments (`xctrace`) or
+  `sample`.
+- **Linux (Ubuntu 24.04):** `sudo apt install build-essential cmake libboost-all-dev`.
+  Profiling uses `perf` (`sudo apt install linux-tools-generic`), which most
+  distributions block for normal users; allow it with
+  `sudo sysctl kernel.perf_event_paranoid=1`.
+  The `tsan` tests abort with "unexpected memory mapping" because Ubuntu's kernel
+  randomizes addresses more than GCC 12's ThreadSanitizer supports; run them with
+  address randomization off: `setarch -R ctest --preset tsan`.
+- **CUDA (Linux):** install the CUDA toolkit; the presets expect `nvcc` at
+  `/usr/local/cuda/bin/nvcc` and target compute capability 8.6 (RTX 30xx). For other
+  locations or GPUs, configure with `-DCMAKE_CUDA_COMPILER=...` or
+  `-DCMAKE_CUDA_ARCHITECTURES=...`.
+
+```sh
+cmake --preset cuda-release
+cmake --build --preset cuda-release
+./build/cuda-release/pathtracer --backend cpu
+```
+
+`mesh-bunny` needs `assets/bunny.obj`, which is not in git: copy it to each machine.
+
+Images from different machines can differ in the last bits: Apple clang fuses
+multiply-adds by default and x86-64 GCC does not. Render `./bench reference` once on
+each machine, and compare timings only between results from the same machine.
+`./bench` records the host, CPU and GPU in every result, and `./bench compare` warns
+when the CPUs differ.
 
 ## Run
 
@@ -246,7 +282,7 @@ image against a reference:
 ./bench run baseline       # benchmark and save the result as "baseline"
 ./bench run my-change      # after committing a change
 ./bench compare baseline   # baseline vs newest: speedup + correctness table
-./bench profile            # where the time goes (Instruments/sample/perf)
+./bench profile            # where the time goes (Instruments/sample on macOS, perf on Linux)
 ./bench list               # saved results and their labels
 ```
 
@@ -254,7 +290,8 @@ image against a reference:
 experiments; `./bench profile` is single-threaded unless given `--threads N`.
 
 `./bench scale [CASE ...]` measures speedup against thread count (default
-1 2 4 6 8 9 10). It prints one table per case with speedup, efficiency
+1 2 4 6 8 12 and the last two logical CPUs: 1 2 4 6 8 9 10 on a 10-core
+machine). It prints one table per case with speedup, efficiency
 (speedup / threads), `cpu_busy`, end-to-end speedup, and whether each image is
 identical to the 1-thread image. Results go to `benchmarks/results/scaling/`;
 `--markdown` prints tables for experiment notes.

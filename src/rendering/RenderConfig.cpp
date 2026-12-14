@@ -41,6 +41,27 @@ const char* to_string(Accel accel) noexcept {
     return "unknown";
 }
 
+const char* to_string(Backend backend) noexcept {
+    switch (backend) {
+    case Backend::cpu:
+        return "cpu";
+    case Backend::cuda:
+        return "cuda";
+    }
+    return "unknown";
+}
+
+bool backend_available(Backend backend) noexcept {
+    switch (backend) {
+    case Backend::cpu:
+        return true;
+    case Backend::cuda:
+        // Set to true once a CUDA renderer exists in builds with PATHTRACER_HAS_CUDA.
+        return false;
+    }
+    return false;
+}
+
 int default_thread_count() noexcept {
     const unsigned count = std::thread::hardware_concurrency();  // 0 means unknown
     return count > 0 ? static_cast<int>(count) : 1;
@@ -119,6 +140,16 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
                 throw std::invalid_argument(
                     "--accel expects 'none' or 'bvh', got '" + std::string(value) + "'");
             }
+        } else if (option == "--backend") {
+            const auto value = require_value(index, argc, argv, option);
+            if (value == "cpu") {
+                arguments.config.backend = Backend::cpu;
+            } else if (value == "cuda") {
+                arguments.config.backend = Backend::cuda;
+            } else {
+                throw std::invalid_argument(
+                    "--backend expects 'cpu' or 'cuda', got '" + std::string(value) + "'");
+            }
         } else if (option == "--threads" || option == "-j") {
             arguments.config.threads = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
@@ -152,6 +183,8 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "      --samples-per-pixel <n>     Samples per pixel (default: 10)\n"
         << "      --max-bounces <n>           Maximum surface bounces (default: 10)\n"
         << "      --seed <n>                  Random seed, 0-4294967295 (default: 42)\n"
+        << "      --backend <cpu|cuda>        Where to render (default: cpu; cuda is not\n"
+        << "                                  implemented yet)\n"
         << "      --accel <none|bvh>          Brute force or BVH intersection (default: bvh)\n"
         << "      --bvh-leaf-size <n>         Max primitives per BVH leaf (default: 4)\n"
         << "  -j, --threads <n>               Worker threads (default: all cores, here "

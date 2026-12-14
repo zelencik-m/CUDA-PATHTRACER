@@ -2,6 +2,28 @@ cmake_minimum_required(VERSION 3.20)
 
 project(cuda_pathtracer VERSION 0.1.0 LANGUAGES CXX)
 
+# The CUDA backend is optional, so the CPU renderer still builds on machines
+# without an NVIDIA toolkit (such as macOS). The cuda-* presets turn it on.
+option(PATHTRACER_CUDA "Build the CUDA backend (needs the CUDA toolkit)" OFF)
+if(PATHTRACER_CUDA)
+    include(CheckLanguage)
+    check_language(CUDA)
+    if(NOT CMAKE_CUDA_COMPILER)
+        message(FATAL_ERROR
+            "PATHTRACER_CUDA is ON but no CUDA compiler was found. Install the CUDA "
+            "toolkit, or point CMAKE_CUDA_COMPILER (or the CUDACXX variable) at nvcc.")
+    endif()
+    # 86 = compute capability 8.6 (RTX 30xx, Ampere). Override with
+    # -DCMAKE_CUDA_ARCHITECTURES=... for other GPUs.
+    if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+        set(CMAKE_CUDA_ARCHITECTURES 86)
+    endif()
+    enable_language(CUDA)
+    set(CMAKE_CUDA_STANDARD 20)
+    set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+    set(CMAKE_CUDA_EXTENSIONS OFF)
+endif()
+
 find_package(Boost 1.75 CONFIG REQUIRED COMPONENTS json)
 # std::async needs -pthread on Linux; on macOS threads are part of libc.
 find_package(Threads REQUIRED)
@@ -31,6 +53,10 @@ target_include_directories(pathtracer_core
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 target_link_libraries(pathtracer_core PUBLIC Boost::json Threads::Threads)
+if(PATHTRACER_CUDA)
+    # Lets code (and tests) know the CUDA backend can be compiled in.
+    target_compile_definitions(pathtracer_core PUBLIC PATHTRACER_HAS_CUDA)
+endif()
 target_compile_definitions(pathtracer_core PRIVATE
     PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"
     # Recorded in --stats-json output so benchmark results describe their build.
