@@ -8,28 +8,11 @@
 #include "cuda/CudaCheck.h"
 #include "cuda/DeviceBuffer.h"
 #include "cuda/GpuScene.h"
+#include "cuda/MegaKernel.h"
+#include "rendering/Camera.h"
 #include "rendering/RenderStats.h"
 
 namespace pathtracer {
-namespace {
-
-// Test gradient, one thread per pixel: red grows with x, green with y.
-// The grid is rounded up to whole blocks, so threads past the image edge
-// return without writing. Consecutive x are adjacent in memory, so each
-// warp's stores coalesce. Float literals (0.5f) keep the math single-precision.
-__global__ void gradient_kernel(float4* pixels, int width, int height) {
-    const int x = blockIdx.x * blockDim.x + threadIdx.x;
-    const int y = blockIdx.y * blockDim.y + threadIdx.y;
-    if (x >= width || y >= height) {
-        return;
-    }
-
-    const float r = (x + 0.5f) / width;
-    const float g = (y + 0.5f) / height;
-    pixels[y * width + x] = make_float4(r, g, 0.0f, 1.0f);
-}
-
-}  // namespace
 
 CudaDeviceInfo cuda_device_info() {
     // Fails with the real reason (no device, driver too old, ...) instead of
@@ -80,8 +63,6 @@ CudaDeviceInfo cuda_device_info() {
     return info;
 }
 
-// Returns the image and the timings of the GPU-specific phases. Day 6 adds
-// kernel and download times to GpuTimings.
 CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config) {
     // init_s is measured by the caller (main), before its render timer starts.
     GpuTimings timings;
@@ -101,35 +82,47 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config) {
     timings.upload_s = upload_timer.elapsed_seconds();
     timings.scene_bytes = device_scene.bytes();
 
-    // Day 4: the path-tracing kernel takes device_scene.view(). Until then the
-    // scene is uploaded but unused, and the test gradient is drawn.
     const int width = config.width;
     const int height = config.height;
+    const std::size_t pixel_count = static_cast<std::size_t>(width) * height;
 
-    // a. One float4 per pixel, in GPU memory.
-    DeviceBuffer<float4> pixels(static_cast<std::size_t>(width) * height);
+    // Same camera as the CPU renderer, converted to float after the double math.
+    const Camera camera(width, height, config.vertical_fov_degrees, config.camera_position,
+                        config.camera_target, config.camera_up);
 
-    // b. 16x16 = 256 threads per block; round the grid up to cover the image.
-    const dim3 block(16, 16);
-    const dim3 grid((width + block.x - 1) / block.x, (height + block.y - 1) / block.y);
+    // Per-pixel sum of linear RGB over all samples, and the number of rays.
+    // Both start at zero: the kernel adds to them.
+    DeviceBuffer<float4> accumulation(pixel_count);
+    CUDA_CHECK(cudaMemset(accumulation.get(), 0, accumulation.bytes()));
+    DeviceBuffer<unsigned long long> ray_count(1);
+    CUDA_CHECK(cudaMemset(ray_count.get(), 0, ray_count.bytes()));
 
-    // c. Launch. This returns immediately; the kernel runs in the background.
-    gradient_kernel<<<grid, block>>>(pixels.get(), width, height);
-    CUDA_CHECK(cudaGetLastError());
+    MegaKernelParams params{};
+    params.camera = to_gpu_camera(camera.frame());
+    params.width = width;
+    params.height = height;
+    params.max_bounces = config.max_bounces;
+    params.seed = config.seed;
+    params.sample_begin = 0;
+    params.sample_end = static_cast<std::uint32_t>(config.samples_per_pixel);
+    params.jitter = config.samples_per_pixel > 1;
+    launch_megakernel(device_scene.view(), params, accumulation.get(), ray_count.get());
 
-    // d. Copy back. cudaMemcpy waits for the kernel to finish first.
-    std::vector<float4> host(pixels.count());
-    CUDA_CHECK(cudaMemcpy(host.data(), pixels.get(), pixels.bytes(), cudaMemcpyDeviceToHost));
+    // download() waits for the kernel; errors inside it are reported here.
+    const std::vector<float4> sums = download(accumulation);
+    const std::vector<unsigned long long> rays = download(ray_count);
 
-    // e. Convert to the renderer's Image.
+    // Average in double, like the CPU, then the shared Image code applies gamma.
     Image image(width, height);
+    const double inverse_spp = 1.0 / config.samples_per_pixel;
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
-            const float4& p = host[static_cast<std::size_t>(y) * width + x];
-            image.set_pixel(x, y, Color{p.x, p.y, p.z});
+            const float4& sum = sums[static_cast<std::size_t>(y) * width + x];
+            image.set_pixel(x, y, Color{sum.x * inverse_spp, sum.y * inverse_spp,
+                                        sum.z * inverse_spp});
         }
     }
-    return {std::move(image), timings};
+    return {std::move(image), timings, rays[0]};
 }
 
 }  // namespace pathtracer

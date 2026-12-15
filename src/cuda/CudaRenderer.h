@@ -5,6 +5,8 @@
 // types: everything CUDA-specific stays in the .cu file.
 // Only exists in builds with PATHTRACER_HAS_CUDA.
 
+#include <cstdint>
+
 #include "image/Image.h"
 #include "rendering/RenderConfig.h"
 #include "rendering/RenderStats.h"
@@ -21,10 +23,13 @@ namespace pathtracer {
 struct CudaRenderResult {
     Image image;
     GpuTimings timings;
+    // Rays traced (camera rays plus bounces), counted like the CPU's
+    // RenderCounters::rays, so Mrays/s compares across backends.
+    std::uint64_t rays{0};
 };
 
 // Renders on the GPU. Throws std::runtime_error on any CUDA error.
-// Converts and uploads the scene, then (for now) returns a test gradient.
+// Converts and uploads the scene, then path traces it with the megakernel.
 [[nodiscard]] CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config);
 
 }  // namespace pathtracer

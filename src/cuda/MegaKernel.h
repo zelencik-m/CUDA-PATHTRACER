@@ -1,0 +1,38 @@
+#pragma once
+
+// The megakernel: one thread per pixel runs whole paths (camera ray, every
+// bounce, shading) in one kernel. Only for .cu files.
+
+#include <cstdint>
+
+#include <cuda_runtime.h>
+
+#include "cuda/GpuScene.h"
+#include "cuda/GpuTypes.h"
+
+namespace pathtracer {
+
+// Everything a launch needs besides the scene and the buffers. Passed by value.
+struct MegaKernelParams {
+    GpuCamera camera;
+    int width;
+    int height;
+    int max_bounces;
+    std::uint32_t seed;
+    // This launch renders samples [sample_begin, sample_end) of every pixel.
+    std::uint32_t sample_begin;
+    std::uint32_t sample_end;
+    // Jitter camera rays inside the pixel. The CPU does so only when the whole
+    // render uses more than one sample per pixel; this must match it.
+    bool jitter;
+};
+
+// Adds the radiance of samples [sample_begin, sample_end) to accumulation[pixel]
+// (xyz = sum of linear RGB over all samples so far) and the number of rays
+// traced to *ray_count. Asynchronous: returns once the kernel is queued.
+// The block shape is chosen here; week 3 experiments with it.
+void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params,
+                       float4* accumulation, unsigned long long* ray_count,
+                       cudaStream_t stream = nullptr);
+
+}  // namespace pathtracer

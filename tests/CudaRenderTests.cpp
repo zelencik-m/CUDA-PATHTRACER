@@ -1,0 +1,127 @@
+// The CUDA backend against the CPU reference renderer.
+//
+// Both backends draw the same random numbers for the same (seed, pixel,
+// sample), so at equal settings they trace the same paths. Images then differ
+// only where float and double rounding send a path down a different branch:
+// a few isolated pixels. A porting bug (a wrong formula, a missing object, a
+// shifted random sequence) changes many pixels or the ray count, so the
+// thresholds below can be tight.
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+#include "cuda/CudaRenderer.h"
+#include "rendering/RenderConfig.h"
+#include "rendering/RenderStats.h"
+#include "rendering/Renderer.h"
+#include "scene/SceneLoader.h"
+
+#ifndef PATHTRACER_SOURCE_DIR
+#error "PATHTRACER_SOURCE_DIR must be defined by CMake"
+#endif
+
+namespace {
+using namespace pathtracer;
+
+void check(bool condition, const std::string& message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+struct Loaded {
+    Scene scene;
+    RenderConfig config;
+};
+
+// Scene and render settings, prepared like main() does.
+Loaded load(const char* relative_path, int width, int height, int spp, bool bvh = true) {
+    LoadedScene loaded =
+        load_scene(std::filesystem::path(PATHTRACER_SOURCE_DIR) / relative_path);
+    RenderConfig config;
+    config.width = width;
+    config.height = height;
+    config.samples_per_pixel = spp;
+    config.max_bounces = 8;
+    config.seed = 42;
+    config.threads = default_thread_count();
+    config.camera_position = loaded.camera.camera_position;
+    config.camera_target = loaded.camera.camera_target;
+    config.camera_up = loaded.camera.camera_up;
+    config.vertical_fov_degrees = loaded.camera.vertical_fov_degrees;
+    config.accel = bvh ? Accel::bvh : Accel::none;
+    if (bvh) {
+        loaded.scene.build_bvh(config.bvh_max_leaf_size, config.threads);
+    }
+    return {std::move(loaded.scene), config};
+}
+
+// Output value of one channel: the gamma and clamp Image::write_ppm applies.
+double displayed(double linear) {
+    return std::clamp(std::sqrt(std::max(0.0, linear)), 0.0, 1.0);
+}
+
+struct Difference {
+    double rmse;             // over all channels, in displayed [0, 1] units
+    double differing_share;  // pixels with some channel off by more than 2/255
+};
+
+Difference difference(const Image& a, const Image& b) {
+    check(a.width() == b.width() && a.height() == b.height(), "image sizes differ");
+    double squared = 0.0;
+    std::size_t differing = 0;
+    for (int y = 0; y < a.height(); ++y) {
+        for (int x = 0; x < a.width(); ++x) {
+            const Color& p = a.pixel(x, y);
+            const Color& q = b.pixel(x, y);
+            double largest = 0.0;
+            for (std::size_t c = 0; c < 3; ++c) {
+                const double d = displayed(p[c]) - displayed(q[c]);
+                squared += d * d;
+                largest = std::max(largest, std::abs(d));
+            }
+            differing += largest > 2.0 / 255.0;
+        }
+    }
+    const double pixels = static_cast<double>(a.width()) * a.height();
+    return {std::sqrt(squared / (3.0 * pixels)), static_cast<double>(differing) / pixels};
+}
+
+// GPU and CPU agree at the same settings: same ray count (within a few rays
+// that ended differently) and almost all pixels within 2/255.
+void check_matches_cpu(const char* path, int width, int height, int spp, bool bvh = true) {
+    const Loaded loaded = load(path, width, height, spp, bvh);
+    RenderCounters cpu_counters;
+    const Image cpu = render(loaded.scene, loaded.config, {}, &cpu_counters);
+    const CudaRenderResult gpu = render_cuda(loaded.scene, loaded.config);
+
+    const std::string where = std::string(path) + (bvh ? "" : " (no BVH)") + ": ";
+    const double ray_ratio =
+        static_cast<double>(gpu.rays) / static_cast<double>(cpu_counters.rays);
+    check(std::abs(ray_ratio - 1.0) < 0.002,
+          where + "ray count differs: GPU " + std::to_string(gpu.rays) + ", CPU "
+              + std::to_string(cpu_counters.rays));
+
+    const Difference d = difference(gpu.image, cpu);
+    check(d.differing_share < 0.01,
+          where + std::to_string(d.differing_share * 100.0) + "% of pixels differ by > 2/255");
+    check(d.rmse < 0.01, where + "rmse " + std::to_string(d.rmse));
+}
+
+void test_spheres_match_cpu() {
+    check_matches_cpu("scenes/light.json", 160, 90, 4);
+}
+
+}  // namespace
+
+int main() {
+    try {
+        test_spheres_match_cpu();
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

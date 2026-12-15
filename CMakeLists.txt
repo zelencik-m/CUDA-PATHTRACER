@@ -60,11 +60,14 @@ if(PATHTRACER_CUDA)
         src/cuda/CudaDebug.cu
         src/cuda/CudaRenderer.cu
         src/cuda/GpuScene.cu
+        src/cuda/MegaKernel.cu
     )
     # -lineinfo maps GPU instructions to source lines for compute-sanitizer and
     # Nsight Compute; it does not change the generated code.
+    # --warn-on-double-precision-use: device code must stay in float (FP64 runs
+    # at 1/64 rate here), and a stray 0.5 literal is easy to miss.
     target_compile_options(pathtracer_core PRIVATE
-        $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo>)
+        $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo -Xptxas=--warn-on-double-precision-use>)
 endif()
 target_compile_definitions(pathtracer_core PRIVATE
     PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"
@@ -139,5 +142,10 @@ if(BUILD_TESTING)
         target_compile_definitions(cuda_scene_tests PRIVATE
             PATHTRACER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
         add_test(NAME cuda_scene_tests COMMAND cuda_scene_tests)
+        add_executable(cuda_render_tests tests/CudaRenderTests.cpp)
+        target_link_libraries(cuda_render_tests PRIVATE pathtracer_core)
+        target_compile_definitions(cuda_render_tests PRIVATE
+            PATHTRACER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME cuda_render_tests COMMAND cuda_render_tests)
     endif()
 endif()

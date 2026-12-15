@@ -276,13 +276,14 @@ int main(int argc, char* argv[]) {
         // Set by the CUDA backend only.
         std::optional<pathtracer::GpuTimings> gpu_timings;
         const pathtracer::Stopwatch render_timer;
-        // The CUDA backend does not report progress or count rays yet.
+        // The CUDA backend counts rays but not traversal tests, and has no progress bar yet.
         pathtracer::Image image = [&] {
 #ifdef PATHTRACER_HAS_CUDA
             if (config.backend == pathtracer::Backend::cuda) {
                 pathtracer::CudaRenderResult result = pathtracer::render_cuda(loaded.scene, config);
                 gpu_timings = result.timings;
                 gpu_timings->init_s = cuda_init_s;
+                counters.rays = result.rays;
                 return std::move(result.image);
             }
 #endif
