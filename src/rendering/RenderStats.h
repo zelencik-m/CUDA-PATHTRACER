@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 
 #include "accel/TraversalCounters.h"
 #include "rendering/RenderConfig.h"
@@ -53,6 +54,41 @@ struct PhaseTimings {
     double render_cpu_s{0.0};
     double output_s{0.0};
     double total_s{0.0};
+};
+
+// Properties of the GPU the CUDA backend uses (filled by cuda_device_info in
+// CUDA builds). Plain data, so main.cpp can print it without CUDA headers.
+struct CudaDeviceInfo {
+    int index{0};
+    std::string name;
+    int compute_major{0};  // compute capability, e.g. 8.6 for sm_86
+    int compute_minor{0};
+    int sm_count{0};
+    std::size_t total_memory_bytes{0};
+    std::size_t free_memory_bytes{0};
+    int core_clock_mhz{0};
+    int memory_clock_mhz{0};
+    int memory_bus_bits{0};
+    // Theoretical DRAM bandwidth: 2 transfers per clock (DDR) * bus width.
+    double peak_bandwidth_gb_s{0.0};
+    std::size_t l2_cache_bytes{0};
+    std::size_t shared_memory_per_block_bytes{0};
+    int max_threads_per_block{0};
+    int warp_size{0};
+};
+
+// CUDA backend phases. Plain data, so main.cpp can print it without CUDA headers.
+struct GpuTimings {
+    // CUDA context creation, by the first CUDA call of the process. Measured by
+    // main() before the render timer starts: NOT part of render_s, because it
+    // is a one-time cost that would otherwise hide the kernel time.
+    double init_s{0.0};
+    // The phases below happen inside render_cuda and are part of render_s.
+    double convert_s{0.0};  // Scene -> GPU structs, on the CPU
+    // cudaMalloc + host -> device copies (cudaMemcpy is synchronous), so not
+    // pure transfer time.
+    double upload_s{0.0};
+    std::size_t scene_bytes{0};
 };
 
 // Memory use of a run. Allocation counts cover operator new only (std::vector,

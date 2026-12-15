@@ -59,6 +59,7 @@ if(PATHTRACER_CUDA)
     target_sources(pathtracer_core PRIVATE
         src/cuda/CudaDebug.cu
         src/cuda/CudaRenderer.cu
+        src/cuda/GpuScene.cu
     )
     # -lineinfo maps GPU instructions to source lines for compute-sanitizer and
     # Nsight Compute; it does not change the generated code.
@@ -133,5 +134,10 @@ if(BUILD_TESTING)
         add_executable(cuda_rng_tests tests/CudaRngTests.cpp)
         target_link_libraries(cuda_rng_tests PRIVATE pathtracer_core)
         add_test(NAME cuda_rng_tests COMMAND cuda_rng_tests)
+        add_executable(cuda_scene_tests tests/CudaSceneTests.cu)
+        target_link_libraries(cuda_scene_tests PRIVATE pathtracer_core)
+        target_compile_definitions(cuda_scene_tests PRIVATE
+            PATHTRACER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME cuda_scene_tests COMMAND cuda_scene_tests)
     endif()
 endif()

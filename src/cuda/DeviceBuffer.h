@@ -4,7 +4,7 @@
 
 #include <cstddef>
 #include <span>
-#include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -54,20 +54,31 @@ private:
 };
 
 // Allocates a device array the size of `host` and copies `host` into it.
-// TODO(day 3): implement (cudaMemcpy host -> device). Remember that
-// cudaMemcpy counts bytes, not elements.
+// Call as upload<T>(vector): T cannot be deduced through the vector -> span
+// conversion.
 template <typename T>
 [[nodiscard]] DeviceBuffer<T> upload(std::span<const T> host) {
-    (void)host;
-    throw std::runtime_error("upload is not implemented yet");
+    static_assert(std::is_trivially_copyable_v<T>, "copied to the GPU as raw bytes");
+    DeviceBuffer<T> buffer(host.size());
+    // An empty array may have a null device pointer: skip the copy.
+    if (!host.empty()) {
+        // cudaMemcpy counts bytes, not elements.
+        CUDA_CHECK(cudaMemcpy(buffer.get(), host.data(), buffer.bytes(),
+                              cudaMemcpyHostToDevice));
+    }
+    return buffer;
 }
 
 // Copies a device array back into a new host vector (tests and debugging).
-// TODO(day 3): implement (cudaMemcpy device -> host).
 template <typename T>
 [[nodiscard]] std::vector<T> download(const DeviceBuffer<T>& buffer) {
-    (void)buffer;
-    throw std::runtime_error("download is not implemented yet");
+    static_assert(std::is_trivially_copyable_v<T>, "copied from the GPU as raw bytes");
+    std::vector<T> host(buffer.count());
+    if (!host.empty()) {
+        CUDA_CHECK(cudaMemcpy(host.data(), buffer.get(), buffer.bytes(),
+                              cudaMemcpyDeviceToHost));
+    }
+    return host;
 }
 
 }  // namespace pathtracer

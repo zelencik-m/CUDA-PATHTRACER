@@ -23,6 +23,8 @@ class Scene {
 public:
     [[nodiscard]] MaterialId add_material(Material material);
     [[nodiscard]] const Material& material(MaterialId id) const;
+    // All materials; a MaterialId is an index into this span.
+    [[nodiscard]] std::span<const Material> materials() const noexcept;
 
     // Each add_* call is one object. They throw std::invalid_argument for
     // invalid geometry or an unknown material and then leave the scene

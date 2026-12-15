@@ -2,10 +2,13 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "cuda/CudaCheck.h"
 #include "cuda/DeviceBuffer.h"
+#include "cuda/GpuScene.h"
+#include "rendering/RenderStats.h"
 
 namespace pathtracer {
 namespace {
@@ -77,7 +80,29 @@ CudaDeviceInfo cuda_device_info() {
     return info;
 }
 
-Image render_cuda(const Scene& /*scene*/, const RenderConfig& config) {
+// Returns the image and the timings of the GPU-specific phases. Day 6 adds
+// kernel and download times to GpuTimings.
+CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config) {
+    // init_s is measured by the caller (main), before its render timer starts.
+    GpuTimings timings;
+
+    // Safety net for callers that did not create the context first (tests):
+    // cudaFree(nullptr) creates it if needed and otherwise does nothing, so
+    // context creation is never counted as upload time.
+    CUDA_CHECK(cudaFree(nullptr));
+
+    const Stopwatch convert_timer;
+    const GpuSceneHost host_scene = convert_scene(scene);
+    timings.convert_s = convert_timer.elapsed_seconds();
+
+    // cudaMemcpy returns once the copy is done, so a host timer is accurate.
+    const Stopwatch upload_timer;
+    const GpuSceneDevice device_scene = upload_scene(host_scene);
+    timings.upload_s = upload_timer.elapsed_seconds();
+    timings.scene_bytes = device_scene.bytes();
+
+    // Day 4: the path-tracing kernel takes device_scene.view(). Until then the
+    // scene is uploaded but unused, and the test gradient is drawn.
     const int width = config.width;
     const int height = config.height;
 
@@ -104,7 +129,7 @@ Image render_cuda(const Scene& /*scene*/, const RenderConfig& config) {
             image.set_pixel(x, y, Color{p.x, p.y, p.z});
         }
     }
-    return image;
+    return {std::move(image), timings};
 }
 
 }  // namespace pathtracer

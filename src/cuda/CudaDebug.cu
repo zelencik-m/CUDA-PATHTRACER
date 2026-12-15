@@ -47,13 +47,10 @@ std::vector<std::uint32_t> cuda_rng_values(
     rng_values_kernel<<<grid_size, block_size>>>(
         out.get(), seed, first_pixel, pixel_count, sample, values_per_pixel);
     // Catches launch errors (bad configuration). Errors while the kernel runs
-    // are reported by the next synchronizing call: the cudaMemcpy below.
+    // are reported by the next synchronizing call: the cudaMemcpy in download.
     CUDA_CHECK(cudaGetLastError());
 
-    // download() is a day 3 TODO, so copy directly for now.
-    std::vector<std::uint32_t> host(count);
-    CUDA_CHECK(cudaMemcpy(host.data(), out.get(), out.bytes(), cudaMemcpyDeviceToHost));
-    return host;
+    return download(out);
 }
 
 }  // namespace pathtracer

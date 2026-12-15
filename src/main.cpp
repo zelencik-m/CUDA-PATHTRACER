@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "cli/Console.h"
 #include "cli/MemoryStats.h"
@@ -58,11 +59,10 @@ std::string format_fixed(double value) {
 void print_row(const pathtracer::cli::Style& style, std::string_view label,
                const std::string& value) {
     std::string padded(label);
-    padded.resize(9, ' ');
+    padded.resize(11, ' ');
     std::cout << "  " << style.dim(padded) << value << '\n';
 }
 
-#ifdef PATHTRACER_HAS_CUDA
 // The GPU in the same "  label   a · b · c" rows as the rest of the header.
 void print_gpu_rows(const pathtracer::cli::Style& style, const pathtracer::CudaDeviceInfo& gpu) {
     const std::string dot = style.dim(" · ");
@@ -83,13 +83,13 @@ void print_gpu_rows(const pathtracer::cli::Style& style, const pathtracer::CudaD
                   + std::to_string(gpu.max_threads_per_block) + " threads/block" + dot
                   + "warp " + std::to_string(gpu.warp_size));
 }
-#endif
 
 void print_header(const pathtracer::cli::Style& style,
                   const pathtracer::ParsedArguments& arguments,
                   const pathtracer::RenderConfig& config, std::size_t object_count,
                   std::size_t primitive_count, const pathtracer::PhaseTimings& timings,
-                  const std::optional<pathtracer::BvhInfo>& bvh) {
+                  const std::optional<pathtracer::BvhInfo>& bvh,
+                  const std::optional<pathtracer::CudaDeviceInfo>& gpu) {
     const std::string build = pathtracer::build_type();
     std::cout << '\n' << "  " << style.bold(style.accent("pathtracer")) << "  "
               << style.dim(build.empty() ? "no build type" : build + " build") << '\n';
@@ -123,11 +123,9 @@ void print_header(const pathtracer::cli::Style& style,
     const std::size_t tile_count =
         pathtracer::make_tiles(config.width, config.height, config.tile_size).size();
     print_row(style, "backend", pathtracer::to_string(config.backend));
-#ifdef PATHTRACER_HAS_CUDA
-    if (config.backend == pathtracer::Backend::cuda) {
-        print_gpu_rows(style, pathtracer::cuda_device_info());
+    if (gpu) {
+        print_gpu_rows(style, *gpu);
     }
-#endif
     // Threads and tiles only apply to the CPU backend.
     if (config.backend == pathtracer::Backend::cpu) {
         print_row(style, "threads",
@@ -140,6 +138,7 @@ void print_header(const pathtracer::cli::Style& style,
 
 void print_summary(const pathtracer::cli::Style& style, const pathtracer::RenderConfig& config,
                    const pathtracer::PhaseTimings& timings,
+                   const std::optional<pathtracer::GpuTimings>& gpu,
                    const pathtracer::RenderCounters& counters,
                    const pathtracer::MemoryUsage& memory) {
     const double rays = static_cast<double>(counters.rays);
@@ -168,6 +167,15 @@ void print_summary(const pathtracer::cli::Style& style, const pathtracer::Render
     print_row(style, "load", format_duration(timings.scene_load_s));
     if (config.accel == pathtracer::Accel::bvh) {
         print_row(style, "bvh", format_duration(timings.bvh_build_s));
+    }
+    // CUDA only. Conversion and upload are part of the render time above;
+    // cuda init happened before it.
+    if (gpu) {
+        print_row(style, "gpu scene",
+                  format_bytes(gpu->scene_bytes) + dot + "converted in "
+                      + format_duration(gpu->convert_s) + dot + "uploaded in "
+                      + format_duration(gpu->upload_s)
+                      + style.dim(" (cuda init " + format_duration(gpu->init_s) + ")"));
     }
     print_row(style, "output", format_duration(timings.output_s));
     print_row(style, "memory",
@@ -236,9 +244,21 @@ int main(int argc, char* argv[]) {
         const std::optional<pathtracer::BvhInfo> bvh = bvh_info(loaded.scene);
         const std::size_t primitive_count = loaded.scene.primitive_count();
 
+        // Create the CUDA context here, whether or not the header is printed:
+        // otherwise --quiet runs (all benchmarks) would count it as render time.
+        std::optional<pathtracer::CudaDeviceInfo> gpu_device;
+        double cuda_init_s = 0.0;
+#ifdef PATHTRACER_HAS_CUDA
+        if (config.backend == pathtracer::Backend::cuda) {
+            const pathtracer::Stopwatch init_timer;
+            gpu_device = pathtracer::cuda_device_info();
+            cuda_init_s = init_timer.elapsed_seconds();
+        }
+#endif
+
         if (!arguments.quiet) {
             print_header(style, arguments, config, loaded.scene.object_count(),
-                         primitive_count, timings, bvh);
+                         primitive_count, timings, bvh, gpu_device);
         }
 
         pathtracer::cli::ProgressBar progress;
@@ -253,12 +273,17 @@ int main(int argc, char* argv[]) {
         const auto before_render = pathtracer::cli::allocation_counts();
         // getrusage totals cover the whole process, so take the difference.
         const double cpu_before_render = pathtracer::cli::process_cpu_seconds();
+        // Set by the CUDA backend only.
+        std::optional<pathtracer::GpuTimings> gpu_timings;
         const pathtracer::Stopwatch render_timer;
         // The CUDA backend does not report progress or count rays yet.
         pathtracer::Image image = [&] {
 #ifdef PATHTRACER_HAS_CUDA
             if (config.backend == pathtracer::Backend::cuda) {
-                return pathtracer::render_cuda(loaded.scene, config);
+                pathtracer::CudaRenderResult result = pathtracer::render_cuda(loaded.scene, config);
+                gpu_timings = result.timings;
+                gpu_timings->init_s = cuda_init_s;
+                return std::move(result.image);
             }
 #endif
             return pathtracer::render(loaded.scene, config, progress_callback, &counters);
@@ -291,7 +316,7 @@ int main(int argc, char* argv[]) {
         }
 
         if (!arguments.quiet) {
-            print_summary(style, config, timings, counters, memory);
+            print_summary(style, config, timings, gpu_timings, counters, memory);
         }
         return 0;
     } catch (const std::exception& error) {
