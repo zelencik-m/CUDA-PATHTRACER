@@ -63,6 +63,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"accel", to_string(config.accel)},
         {"threads", config.threads},
         {"tile_size", config.tile_size},
+        {"gpu_samples_per_launch", config.gpu_samples_per_launch},
         {"output", config.output_path.string()},
     };
     root["scene"] = {
@@ -94,6 +95,23 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"aabb_tests", stats.counters.traversal.aabb_tests},
         {"primitive_tests", stats.counters.traversal.primitive_tests},
     };
+    if (stats.gpu) {
+        const GpuTimings& gpu = *stats.gpu;
+        // init is not part of timings_s.render; the other phases are.
+        root["gpu"] = {
+            {"device", stats.gpu_device ? stats.gpu_device->name : std::string{}},
+            {"init_s", gpu.init_s},
+            {"convert_s", gpu.convert_s},
+            {"upload_s", gpu.upload_s},
+            {"kernel_s", gpu.kernel_s},
+            {"download_s", gpu.download_s},
+            {"scene_bytes", gpu.scene_bytes},
+            {"launches", gpu.launches},
+            {"samples_per_launch", gpu.samples_per_launch},
+        };
+    } else {
+        root["gpu"] = nullptr;
+    }
     root["memory"] = {
         {"peak_resident_bytes", stats.memory.peak_resident_bytes},
         {"load_allocations", stats.memory.load_allocations},

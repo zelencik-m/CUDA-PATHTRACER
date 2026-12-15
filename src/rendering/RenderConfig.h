@@ -10,8 +10,8 @@ namespace pathtracer {
 
 enum class Accel { none, bvh };
 
-// Where rendering runs. Only the CPU backend exists so far; the CUDA backend is
-// selectable on the command line but not implemented yet.
+// Where rendering runs. The CUDA backend exists only in builds with
+// PATHTRACER_HAS_CUDA (see backend_available).
 enum class Backend { cpu, cuda };
 
 [[nodiscard]] const char* to_string(Accel accel) noexcept;
@@ -42,6 +42,9 @@ struct RenderConfig {
     // Worker threads; the image does not depend on it. Library callers and tests
     // stay single-threaded unless they ask; the CLI default is default_thread_count().
     int threads{1};
+    // CUDA backend: samples per pixel per kernel launch. Short launches keep
+    // the GPU responsive and give progress updates; the image does not depend on it.
+    int gpu_samples_per_launch{16};
 };
 
 struct ParsedArguments {

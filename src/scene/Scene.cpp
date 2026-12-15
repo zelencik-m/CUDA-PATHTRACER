@@ -18,6 +18,10 @@ const Material& Scene::material(MaterialId id) const {
     return materials_.at(id);
 }
 
+std::span<const Material> Scene::materials() const noexcept {
+    return materials_;
+}
+
 void Scene::check_material(MaterialId material_id) const {
     if (material_id >= materials_.size()) {
         throw std::invalid_argument("object references an unknown material");

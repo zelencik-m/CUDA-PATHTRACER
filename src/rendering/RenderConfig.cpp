@@ -56,8 +56,11 @@ bool backend_available(Backend backend) noexcept {
     case Backend::cpu:
         return true;
     case Backend::cuda:
-        // Set to true once a CUDA renderer exists in builds with PATHTRACER_HAS_CUDA.
+#ifdef PATHTRACER_HAS_CUDA
+        return true;
+#else
         return false;
+#endif
     }
     return false;
 }
@@ -156,6 +159,9 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
         } else if (option == "--tile-size") {
             arguments.config.tile_size = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
+        } else if (option == "--gpu-batch") {
+            arguments.config.gpu_samples_per_launch = parse_positive_integer(
+                require_value(index, argc, argv, option), option);
         } else if (option == "--bvh-leaf-size") {
             arguments.config.bvh_max_leaf_size = static_cast<std::uint32_t>(
                 parse_positive_integer(require_value(index, argc, argv, option), option));
@@ -183,14 +189,16 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "      --samples-per-pixel <n>     Samples per pixel (default: 10)\n"
         << "      --max-bounces <n>           Maximum surface bounces (default: 10)\n"
         << "      --seed <n>                  Random seed, 0-4294967295 (default: 42)\n"
-        << "      --backend <cpu|cuda>        Where to render (default: cpu; cuda is not\n"
-        << "                                  implemented yet)\n"
+        << "      --backend <cpu|cuda>        Where to render (default: cpu; cuda needs a\n"
+        << "                                  build from a cuda-* preset)\n"
         << "      --accel <none|bvh>          Brute force or BVH intersection (default: bvh)\n"
         << "      --bvh-leaf-size <n>         Max primitives per BVH leaf (default: 4)\n"
         << "  -j, --threads <n>               Worker threads (default: all cores, here "
         << default_thread_count() << ")\n"
         << "      --tile-size <pixels>        Tile edge length (default: 16)\n"
         << "                                  The image does not depend on threads or tile size.\n"
+        << "      --gpu-batch <n>             CUDA: samples per pixel per kernel launch\n"
+        << "                                  (default: 16; the image does not depend on it)\n"
         << "\n"
         << "Benchmarking:\n"
         << "      --stats-json <path>         Write timings and counters as JSON\n"

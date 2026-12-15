@@ -56,6 +56,18 @@ target_link_libraries(pathtracer_core PUBLIC Boost::json Threads::Threads)
 if(PATHTRACER_CUDA)
     # Lets code (and tests) know the CUDA backend can be compiled in.
     target_compile_definitions(pathtracer_core PUBLIC PATHTRACER_HAS_CUDA)
+    target_sources(pathtracer_core PRIVATE
+        src/cuda/CudaDebug.cu
+        src/cuda/CudaRenderer.cu
+        src/cuda/GpuScene.cu
+        src/cuda/MegaKernel.cu
+    )
+    # -lineinfo maps GPU instructions to source lines for compute-sanitizer and
+    # Nsight Compute; it does not change the generated code.
+    # --warn-on-double-precision-use: device code must stay in float (FP64 runs
+    # at 1/64 rate here), and a stray 0.5 literal is easy to miss.
+    target_compile_options(pathtracer_core PRIVATE
+        $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo -Xptxas=--warn-on-double-precision-use>)
 endif()
 target_compile_definitions(pathtracer_core PRIVATE
     PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"
@@ -66,7 +78,8 @@ target_compile_definitions(pathtracer_core PRIVATE
 
 target_compile_options(pathtracer_core
     PRIVATE
-        $<$<CXX_COMPILER_ID:AppleClang,Clang,GNU>:-Wall;-Wextra;-Wpedantic>
+        # C++ files only: nvcc does not accept these flags for .cu files.
+        $<$<COMPILE_LANG_AND_ID:CXX,AppleClang,Clang,GNU>:-Wall;-Wextra;-Wpedantic>
 )
 
 add_executable(pathtracer src/main.cpp src/cli/Console.cpp src/cli/MemoryStats.cpp)
@@ -119,4 +132,20 @@ if(BUILD_TESTING)
     add_executable(image_tests tests/ImageTests.cpp)
     target_link_libraries(image_tests PRIVATE pathtracer_core)
     add_test(NAME image_tests COMMAND image_tests)
+    if(PATHTRACER_CUDA)
+        # GPU tests: need a CUDA device to run.
+        add_executable(cuda_rng_tests tests/CudaRngTests.cpp)
+        target_link_libraries(cuda_rng_tests PRIVATE pathtracer_core)
+        add_test(NAME cuda_rng_tests COMMAND cuda_rng_tests)
+        add_executable(cuda_scene_tests tests/CudaSceneTests.cu)
+        target_link_libraries(cuda_scene_tests PRIVATE pathtracer_core)
+        target_compile_definitions(cuda_scene_tests PRIVATE
+            PATHTRACER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME cuda_scene_tests COMMAND cuda_scene_tests)
+        add_executable(cuda_render_tests tests/CudaRenderTests.cpp)
+        target_link_libraries(cuda_render_tests PRIVATE pathtracer_core)
+        target_compile_definitions(cuda_render_tests PRIVATE
+            PATHTRACER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        add_test(NAME cuda_render_tests COMMAND cuda_render_tests)
+    endif()
 endif()
