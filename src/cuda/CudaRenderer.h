@@ -10,6 +10,7 @@
 #include "image/Image.h"
 #include "rendering/RenderConfig.h"
 #include "rendering/RenderStats.h"
+#include "rendering/Renderer.h"
 #include "scene/Scene.h"
 
 namespace pathtracer {
@@ -30,6 +31,10 @@ struct CudaRenderResult {
 
 // Renders on the GPU. Throws std::runtime_error on any CUDA error.
 // Converts and uploads the scene, then path traces it with the megakernel.
-[[nodiscard]] CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config);
+// Renders config.samples_per_pixel samples in launches of
+// config.gpu_samples_per_launch, accumulating on the GPU. progress_callback,
+// if set, is called after each launch finishes with (launches done, launches).
+[[nodiscard]] CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
+                                           const RenderProgressCallback& progress_callback = {});
 
 }  // namespace pathtracer

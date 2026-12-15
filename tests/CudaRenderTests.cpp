@@ -132,6 +132,52 @@ void test_brute_force_matches_cpu() {
     check_matches_cpu("scenes/bench_mesh.json", 80, 45, 2, false);
 }
 
+// The image and the ray count do not depend on how samples are split into
+// launches: the kernel adds samples to the stored sum one at a time, so the
+// float additions happen in the same order. Exact equality, not a tolerance.
+void test_batch_size_does_not_change_the_image() {
+    Loaded loaded = load("scenes/default.json", 96, 54, 12);
+    loaded.config.gpu_samples_per_launch = 12;
+    const CudaRenderResult one_launch = render_cuda(loaded.scene, loaded.config);
+    for (const int per_launch : {1, 5, 64}) {
+        loaded.config.gpu_samples_per_launch = per_launch;
+        const CudaRenderResult batched = render_cuda(loaded.scene, loaded.config);
+        const std::string where = std::to_string(per_launch) + " spp per launch: ";
+        check(batched.rays == one_launch.rays, where + "ray count differs");
+        check(batched.timings.launches == (12 + per_launch - 1) / per_launch,
+              where + "launch count");
+        for (int y = 0; y < 54; ++y) {
+            for (int x = 0; x < 96; ++x) {
+                const Color& a = batched.image.pixel(x, y);
+                const Color& b = one_launch.image.pixel(x, y);
+                check(a.x() == b.x() && a.y() == b.y() && a.z() == b.z(),
+                      where + "pixel (" + std::to_string(x) + ", " + std::to_string(y)
+                          + ") differs");
+            }
+        }
+    }
+}
+
+// Progress is reported once per finished launch, ending at (launches, launches).
+void test_progress_reports_every_launch() {
+    Loaded loaded = load("scenes/light.json", 32, 18, 10);
+    loaded.config.gpu_samples_per_launch = 3;  // 4 launches: 3 + 3 + 3 + 1
+    int calls = 0;
+    int last_done = -1;
+    int last_total = -1;
+    const CudaRenderResult result =
+        render_cuda(loaded.scene, loaded.config, [&](int done, int total) {
+            check(done >= last_done, "progress went backwards");
+            ++calls;
+            last_done = done;
+            last_total = total;
+        });
+    check(result.timings.launches == 4, "expected 4 launches");
+    check(calls == 5 && last_done == 4 && last_total == 4,
+          "expected progress 0/4 .. 4/4, got " + std::to_string(calls) + " calls");
+    check(result.timings.kernel_s > 0.0, "kernel time not measured");
+}
+
 }  // namespace
 
 int main() {
@@ -139,6 +185,8 @@ int main() {
         test_spheres_match_cpu();
         test_meshes_match_cpu();
         test_brute_force_matches_cpu();
+        test_batch_size_does_not_change_the_image();
+        test_progress_reports_every_launch();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;

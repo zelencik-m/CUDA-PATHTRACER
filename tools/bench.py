@@ -7,6 +7,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench run [LABEL]          benchmark all cases (5 repeats), save a result
   ./bench run LABEL --quick    faster, rougher run (2 repeats, no warmup)
   ./bench run LABEL --threads 1   single-threaded (default: all cores)
+  ./bench run LABEL --preset cuda-release --backend cuda   the CUDA backend
   ./bench compare              compare the two newest results
   ./bench compare baseline     compare result "baseline" with the newest one
   ./bench compare A B          compare results A and B (labels or file paths)
@@ -16,7 +17,7 @@ Everyday use, via the ./bench wrapper in the repo root:
   ./bench reference            render reference images (once, from good code)
 
 Advanced flags: run --cases A B --repeats N --warmup N --threads N --tile-size N --binary PATH --no-build;
-compare --metric render_s|total_s|process_s|scene_load_s|bvh_build_s; profile --spp N --threads N --top N --report FILE --tool ...
+compare --metric render_s|total_s|process_s|scene_load_s|bvh_build_s|gpu_kernel_s; profile --spp N --threads N --top N --report FILE --tool ...
 """
 
 import argparse
@@ -50,6 +51,10 @@ MIN_EFFECT = 0.03  # median change below which compare never claims faster/slowe
 CHECK_RATIO = 1.10  # rmse may grow by at most 10% before compare flags it
 SUMMARY_KEYS = ["scene_load_s", "bvh_build_s", "render_s", "render_cpu_s", "output_s", "total_s",
                 "process_s", "mrays_per_s", "cpu_busy"]
+# CUDA backend only (stats["gpu"]): summarized when every run has them.
+# gpu_init_s is not part of render_s; the others are.
+GPU_KEYS = {"gpu_init_s": "init_s", "gpu_convert_s": "convert_s", "gpu_upload_s": "upload_s",
+            "gpu_kernel_s": "kernel_s", "gpu_download_s": "download_s"}
 
 
 # ----------------------------------------------------------------------------
@@ -458,16 +463,24 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_
                      "process_s": process_s,
                      "mrays_per_s": stats["derived"]["mrays_per_s"],
                      "cpu_busy": stats["derived"].get("cpu_busy", 0.0),
-                     "rays": stats["counters"]["rays"], "stats": stats})
+                     "rays": stats["counters"]["rays"], "stats": stats,
+                     **{k: stats["gpu"][v] for k, v in GPU_KEYS.items() if stats.get("gpu")}})
         hashes.append(sha256_file(image_path))
         progress(f"run {i + 1}/{repeats}  {t['render']:.2f} s")
 
     summary = {k: summarize([r[k] for r in runs]) for k in SUMMARY_KEYS}
+    for k in GPU_KEYS:
+        if all(k in r for r in runs):
+            summary[k] = summarize([r[k] for r in runs])
     correctness = correctness_for(name, image_path)
     deterministic = len(set(hashes)) == 1
     s = summary
     parts = [f"{s['render_s']['median']:.3f} s", f"±{s['render_s']['cv']:.1%}",
-             f"{s['mrays_per_s']['median']:.3g} Mrays/s", f"{s['cpu_busy']['median']:.0%} busy"]
+             f"{s['mrays_per_s']['median']:.3g} Mrays/s"]
+    if "gpu_kernel_s" in s:
+        parts.append(f"kernel {s['gpu_kernel_s']['median']:.4f} s")
+    else:
+        parts.append(f"{s['cpu_busy']['median']:.0%} busy")
     mem = runs[-1]["stats"].get("memory")
     if mem:
         parts.append(dim(mib(mem["peak_resident_bytes"])))
@@ -554,14 +567,16 @@ def work_notes(ca, cb):
 
 
 def print_run_table(cases):
-    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "busy", "tests/ray box / prim",
+    header = ["case", "render med (s)", "cv", "total med (s)", "Mrays/s", "busy / kernel (s)",
+              "tests/ray box / prim",
               "peak mem", "render allocs", "determ.", "rmse vs ref"]
     rows = []
     for name, c in cases.items():
         s, cor = c["summary"], c["correctness"]
         rows.append([name, f"{s['render_s']['median']:.4f}", f"{s['render_s']['cv']:.1%}",
                      f"{s['total_s']['median']:.4f}", f"{s['mrays_per_s']['median']:.3g}",
-                     f"{s['cpu_busy']['median']:.0%}" if "cpu_busy" in s else "-",
+                     f"{s['gpu_kernel_s']['median']:.4f}" if "gpu_kernel_s" in s
+                     else f"{s['cpu_busy']['median']:.0%}" if "cpu_busy" in s else "-",
                      tests_per_ray(c),
                      mib(c["memory"]["peak_resident_bytes"]) if c.get("memory") else "-",
                      str(c["memory"]["render_allocations"]) if c.get("memory") else "-",
@@ -1275,7 +1290,8 @@ def main():
     c.add_argument("b", nargs="?", help="after: label or file (default: newest)")
     c.add_argument("--markdown", action="store_true",
                    help="print GitHub-Markdown (plain text) for pasting into notes")
-    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s", "scene_load_s", "bvh_build_s"],
+    c.add_argument("--metric", default="render_s", choices=["render_s", "total_s", "process_s", "scene_load_s", "bvh_build_s",
+                                                         "gpu_kernel_s"],
                    help="render_s: rendering only (default); total_s: load+render+output; "
                         "process_s: whole program incl. start-up; "
                         "scene_load_s / bvh_build_s: the serial setup phases")

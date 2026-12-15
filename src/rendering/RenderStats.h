@@ -88,7 +88,14 @@ struct GpuTimings {
     // cudaMalloc + host -> device copies (cudaMemcpy is synchronous), so not
     // pure transfer time.
     double upload_s{0.0};
+    // All kernel launches, from the first launch to the end of the last,
+    // measured with cudaEvents on the GPU's own clock.
+    double kernel_s{0.0};
+    // Accumulation buffer device -> host, after the last kernel finished.
+    double download_s{0.0};
     std::size_t scene_bytes{0};
+    int launches{0};
+    int samples_per_launch{0};
 };
 
 // Memory use of a run. Allocation counts cover operator new only (std::vector,
@@ -119,6 +126,9 @@ struct RunStats {
     PhaseTimings timings;
     RenderCounters counters;
     MemoryUsage memory;
+    // CUDA backend only.
+    std::optional<GpuTimings> gpu;
+    std::optional<CudaDeviceInfo> gpu_device;
 };
 
 // CMake configuration this binary was built with ("Release", "Debug", ...).

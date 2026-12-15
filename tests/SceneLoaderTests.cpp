@@ -285,6 +285,15 @@ int main() {
     assert(!pathtracer::backend_available(pathtracer::Backend::cuda));
 #endif
 
+    char gpu_batch_option[] = "--gpu-batch";
+    char eight[] = "8";
+    char* gpu_batch_arguments[] = {program, gpu_batch_option, eight};
+    assert(parse_arguments(3, gpu_batch_arguments).config.gpu_samples_per_launch == 8);
+    char zero_batch[] = "0";
+    char* bad_gpu_batch_arguments[] = {program, gpu_batch_option, zero_batch};
+    assert_throws<std::invalid_argument>(
+        [&] { static_cast<void>(parse_arguments(3, bad_gpu_batch_arguments)); });
+
     char unknown_backend[] = "metal";
     char* bad_backend_arguments[] = {program, backend_option, unknown_backend};
     assert_throws<std::invalid_argument>(

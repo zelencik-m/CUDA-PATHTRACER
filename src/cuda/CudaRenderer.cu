@@ -1,6 +1,8 @@
 #include "cuda/CudaRenderer.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -13,6 +15,27 @@
 #include "rendering/RenderStats.h"
 
 namespace pathtracer {
+namespace {
+
+// Owns one cudaEvent_t: a marker recorded into the GPU's work queue. The GPU
+// timestamps it when it gets there, so the time between two events is GPU
+// time, not the host's (kernel launches return before the kernel runs).
+class CudaEvent {
+public:
+    CudaEvent() { CUDA_CHECK(cudaEventCreate(&event_)); }
+    ~CudaEvent() { (void)cudaEventDestroy(event_); }
+    CudaEvent(const CudaEvent&) = delete;
+    CudaEvent& operator=(const CudaEvent&) = delete;
+
+    void record() { CUDA_CHECK(cudaEventRecord(event_)); }
+    void synchronize() { CUDA_CHECK(cudaEventSynchronize(event_)); }
+    cudaEvent_t get() const { return event_; }
+
+private:
+    cudaEvent_t event_{};
+};
+
+}  // namespace
 
 CudaDeviceInfo cuda_device_info() {
     // Fails with the real reason (no device, driver too old, ...) instead of
@@ -63,7 +86,12 @@ CudaDeviceInfo cuda_device_info() {
     return info;
 }
 
-CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config) {
+CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
+                             const RenderProgressCallback& progress_callback) {
+    if (config.samples_per_pixel <= 0 || config.gpu_samples_per_launch <= 0) {
+        throw std::invalid_argument(
+            "samples_per_pixel and gpu_samples_per_launch must be positive");
+    }
     // init_s is measured by the caller (main), before its render timer starts.
     GpuTimings timings;
 
@@ -103,14 +131,46 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config) {
     params.height = height;
     params.max_bounces = config.max_bounces;
     params.seed = config.seed;
-    params.sample_begin = 0;
-    params.sample_end = static_cast<std::uint32_t>(config.samples_per_pixel);
     params.jitter = config.samples_per_pixel > 1;
-    launch_megakernel(device_scene.view(), params, accumulation.get(), ray_count.get());
 
-    // download() waits for the kernel; errors inside it are reported here.
+    // Queue every launch at once, each followed by an event. The GPU runs
+    // them back to back with no host round trip in between; the host then
+    // waits on the events in order, only to report progress.
+    const auto spp = static_cast<std::uint32_t>(config.samples_per_pixel);
+    const auto per_launch = static_cast<std::uint32_t>(config.gpu_samples_per_launch);
+    const auto launches = static_cast<int>((spp + per_launch - 1) / per_launch);
+    timings.launches = launches;
+    timings.samples_per_launch = config.gpu_samples_per_launch;
+
+    CudaEvent start;
+    std::vector<CudaEvent> done(static_cast<std::size_t>(launches));
+    start.record();
+    for (int i = 0; i < launches; ++i) {
+        params.sample_begin = static_cast<std::uint32_t>(i) * per_launch;
+        params.sample_end = std::min(spp, params.sample_begin + per_launch);
+        launch_megakernel(device_scene.view(), params, accumulation.get(), ray_count.get());
+        done[static_cast<std::size_t>(i)].record();
+    }
+    if (progress_callback) {
+        progress_callback(0, launches);
+    }
+    for (int i = 0; i < launches; ++i) {
+        done[static_cast<std::size_t>(i)].synchronize();
+        if (progress_callback) {
+            progress_callback(i + 1, launches);
+        }
+    }
+    // Errors inside a kernel are reported by the next synchronizing call.
+    CUDA_CHECK(cudaGetLastError());
+    float kernel_ms = 0.0f;
+    CUDA_CHECK(cudaEventElapsedTime(&kernel_ms, start.get(), done.back().get()));
+    timings.kernel_s = kernel_ms / 1000.0;
+
+    const Stopwatch download_timer;
+    // cudaMemcpy is synchronous: a host timer measures it.
     const std::vector<float4> sums = download(accumulation);
     const std::vector<unsigned long long> rays = download(ray_count);
+    timings.download_s = download_timer.elapsed_seconds();
 
     // Average in double, like the CPU, then the shared Image code applies gamma.
     Image image(width, height);

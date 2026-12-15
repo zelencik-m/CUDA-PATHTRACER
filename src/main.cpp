@@ -152,18 +152,30 @@ void print_summary(const pathtracer::cli::Style& style, const pathtracer::Render
               format_duration(timings.render_s) + dot + style.bold(format_count(rays) + " rays")
                   + dot + style.accent(pathtracer::cli::format_count(mrays_per_s * 1e6)
                                        + "rays/s"));
-    print_row(style, "cpu",
-              format_duration(timings.render_cpu_s) + dot
-                  + std::to_string(static_cast<int>(
-                      pathtracer::cpu_busy_fraction(timings, config.threads) * 100.0 + 0.5))
-                  + "% busy" + style.dim(" (" + std::to_string(config.threads) + " threads)"));
-    const auto per_ray = [rays](std::uint64_t count) {
-        return rays > 0.0 ? static_cast<double>(count) / rays : 0.0;
-    };
-    print_row(style, "work",
-              format_fixed(per_ray(counters.traversal.aabb_tests)) + " box tests/ray" + dot
-                  + format_fixed(per_ray(counters.traversal.primitive_tests))
-                  + " primitive tests/ray");
+    if (gpu) {
+        // Kernel time is GPU time (cudaEvents); the rest of render is
+        // conversion, upload, download and the copy into the Image.
+        const double kernel_mrays = gpu->kernel_s > 0.0 ? rays / gpu->kernel_s / 1e6 : 0.0;
+        print_row(style, "kernel",
+                  format_duration(gpu->kernel_s) + dot
+                      + style.accent(pathtracer::cli::format_count(kernel_mrays * 1e6) + "rays/s")
+                      + dot + std::to_string(gpu->launches) + " launches × "
+                      + std::to_string(gpu->samples_per_launch) + " spp"
+                      + style.dim(" (download " + format_duration(gpu->download_s) + ")"));
+    } else {
+        print_row(style, "cpu",
+                  format_duration(timings.render_cpu_s) + dot
+                      + std::to_string(static_cast<int>(
+                          pathtracer::cpu_busy_fraction(timings, config.threads) * 100.0 + 0.5))
+                      + "% busy" + style.dim(" (" + std::to_string(config.threads) + " threads)"));
+        const auto per_ray = [rays](std::uint64_t count) {
+            return rays > 0.0 ? static_cast<double>(count) / rays : 0.0;
+        };
+        print_row(style, "work",
+                  format_fixed(per_ray(counters.traversal.aabb_tests)) + " box tests/ray" + dot
+                      + format_fixed(per_ray(counters.traversal.primitive_tests))
+                      + " primitive tests/ray");
+    }
     print_row(style, "load", format_duration(timings.scene_load_s));
     if (config.accel == pathtracer::Accel::bvh) {
         print_row(style, "bvh", format_duration(timings.bvh_build_s));
@@ -276,11 +288,11 @@ int main(int argc, char* argv[]) {
         // Set by the CUDA backend only.
         std::optional<pathtracer::GpuTimings> gpu_timings;
         const pathtracer::Stopwatch render_timer;
-        // The CUDA backend counts rays but not traversal tests, and has no progress bar yet.
+        // The CUDA backend counts rays but not traversal tests.
         pathtracer::Image image = [&] {
 #ifdef PATHTRACER_HAS_CUDA
             if (config.backend == pathtracer::Backend::cuda) {
-                pathtracer::CudaRenderResult result = pathtracer::render_cuda(loaded.scene, config);
+                pathtracer::CudaRenderResult result = pathtracer::render_cuda(loaded.scene, config, progress_callback);
                 gpu_timings = result.timings;
                 gpu_timings->init_s = cuda_init_s;
                 counters.rays = result.rays;
@@ -313,6 +325,8 @@ int main(int argc, char* argv[]) {
                     .timings = timings,
                     .counters = counters,
                     .memory = memory,
+                    .gpu = gpu_timings,
+                    .gpu_device = gpu_device,
                 });
         }
 

@@ -42,6 +42,9 @@ struct RenderConfig {
     // Worker threads; the image does not depend on it. Library callers and tests
     // stay single-threaded unless they ask; the CLI default is default_thread_count().
     int threads{1};
+    // CUDA backend: samples per pixel per kernel launch. Short launches keep
+    // the GPU responsive and give progress updates; the image does not depend on it.
+    int gpu_samples_per_launch{16};
 };
 
 struct ParsedArguments {

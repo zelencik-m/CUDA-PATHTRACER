@@ -159,6 +159,9 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
         } else if (option == "--tile-size") {
             arguments.config.tile_size = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
+        } else if (option == "--gpu-batch") {
+            arguments.config.gpu_samples_per_launch = parse_positive_integer(
+                require_value(index, argc, argv, option), option);
         } else if (option == "--bvh-leaf-size") {
             arguments.config.bvh_max_leaf_size = static_cast<std::uint32_t>(
                 parse_positive_integer(require_value(index, argc, argv, option), option));
@@ -194,6 +197,8 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << default_thread_count() << ")\n"
         << "      --tile-size <pixels>        Tile edge length (default: 16)\n"
         << "                                  The image does not depend on threads or tile size.\n"
+        << "      --gpu-batch <n>             CUDA: samples per pixel per kernel launch\n"
+        << "                                  (default: 16; the image does not depend on it)\n"
         << "\n"
         << "Benchmarking:\n"
         << "      --stats-json <path>         Write timings and counters as JSON\n"
