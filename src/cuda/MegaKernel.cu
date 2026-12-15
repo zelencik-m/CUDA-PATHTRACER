@@ -37,14 +37,21 @@ __device__ __forceinline__ SurfaceHit surface_hit(const GpuSceneView& scene, con
     SurfaceHit s;
     s.point = ray.origin + hit.t * ray.direction;
     float3 outward;
-    // A point on a sphere is computed from its center: the error scales with
-    // the center's coordinates and the radius, not just with the point. This
-    // is what matters for huge "ground" spheres (radius 1e3 to 1e5).
-    const float4 sphere = scene.spheres[hit.index].center_radius;
-    outward = (s.point - xyz(sphere)) / sphere.w;
-    s.material = scene.sphere_materials[hit.index];
-    s.error = float_error(max_abs_component(xyz(sphere)) + sphere.w
-                          + max_abs_component(s.point));
+    if (hit.kind == GpuPrimitiveKind::sphere) {
+        // A point on a sphere is computed from its center: the error scales
+        // with the center's coordinates and the radius, not just the point.
+        // This is what matters for huge "ground" spheres (radius 1e3 to 1e5).
+        const float4 sphere = scene.spheres[hit.index].center_radius;
+        outward = (s.point - xyz(sphere)) / sphere.w;
+        s.material = scene.sphere_materials[hit.index];
+        s.error = float_error(max_abs_component(xyz(sphere)) + sphere.w
+                              + max_abs_component(s.point));
+    } else {
+        const GpuTriangleInfo info = scene.triangle_info[hit.index];
+        outward = info.normal;
+        s.material = info.material;
+        s.error = float_error(max_abs_component(s.point));
+    }
     // The CPU's set_face_normal.
     s.front_face = dot(ray.direction, outward) < 0.0f;
     s.normal = s.front_face ? outward : -outward;

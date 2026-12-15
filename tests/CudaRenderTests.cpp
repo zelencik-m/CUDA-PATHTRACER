@@ -113,6 +113,23 @@ void check_matches_cpu(const char* path, int width, int height, int spp, bool bv
 
 void test_spheres_match_cpu() {
     check_matches_cpu("scenes/light.json", 160, 90, 4);
+    // Radius-1000 ground sphere: float precision of large spheres.
+    check_matches_cpu("scenes/bench_spheres_many.json", 160, 90, 4);
+}
+
+// Triangles and BVH traversal; every material type (default.json); a
+// radius-1e5 ground sphere in a scene ~100 units across (bench_teapot).
+void test_meshes_match_cpu() {
+    check_matches_cpu("scenes/default.json", 160, 90, 4);
+    check_matches_cpu("scenes/bench_mesh.json", 160, 90, 4);
+    check_matches_cpu("scenes/bench_teapot.json", 160, 90, 4);
+    check_matches_cpu("scenes/bench_bunny.json", 160, 90, 4);
+}
+
+// --accel none: brute force on both backends.
+void test_brute_force_matches_cpu() {
+    check_matches_cpu("scenes/default.json", 160, 90, 4, false);
+    check_matches_cpu("scenes/bench_mesh.json", 80, 45, 2, false);
 }
 
 }  // namespace
@@ -120,6 +137,8 @@ void test_spheres_match_cpu() {
 int main() {
     try {
         test_spheres_match_cpu();
+        test_meshes_match_cpu();
+        test_brute_force_matches_cpu();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         return 1;
