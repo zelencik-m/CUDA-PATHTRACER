@@ -556,11 +556,26 @@ def tests_per_ray(c):
     return f"{box:.1f} / {prim:.1f}"
 
 
+def ray_notes(ca, cb):
+    """Equal workloads on one backend trace exactly the same rays. Across backends
+    (float GPU vs double CPU) a few paths end differently, so only a change of
+    more than 0.1% points to a sampling change."""
+    a, b = ca["rays"], cb["rays"]
+    if a == b:
+        return []
+    if ca.get("backend", "cpu") != cb.get("backend", "cpu") and abs(a - b) <= 1e-3 * max(a, b):
+        return []
+    return [f"ray count changed {a} → {b} (sampling change?)"]
+
+
 def work_notes(ca, cb):
     notes = []
     for key, label in (("aabb_tests_per_ray", "box tests/ray"),
                        ("primitive_tests_per_ray", "prim tests/ray")):
         a, b = ca.get(key), cb.get(key)
+        # The CUDA backend does not count traversal tests (reported as 0).
+        if ca.get("backend", "cpu") != cb.get("backend", "cpu") and not (a and b):
+            continue
         if a is not None and b is not None and abs(a - b) > 1e-9 * max(a, b, 1.0):
             notes.append(f"{label} {a:.3g} → {b:.3g}")
     return notes
@@ -810,8 +825,7 @@ def cmd_compare(args):
         sa, sb = ca["summary"][args.metric], cb["summary"][args.metric]
         speed = sa["median"] / sb["median"] if sb["median"] else float("inf")
         mra, mrb = ca["summary"]["mrays_per_s"]["median"], cb["summary"]["mrays_per_s"]["median"]
-        notes = "; ".join(([] if ca["rays"] == cb["rays"] else ["ray count changed (sampling change?)"])
-                          + work_notes(ca, cb)
+        notes = "; ".join(ray_notes(ca, cb) + work_notes(ca, cb)
                           + memory_notes(ca.get("memory"), cb.get("memory")))
         v = verdict(sa, sb) if not rough else "rough (quick run)"
         note = image_note(ca, cb)
