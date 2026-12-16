@@ -314,6 +314,17 @@ int main() {
             [&] { static_cast<void>(parse_arguments(3, bad_block_arguments)); });
     }
 
+    char gpu_schedule_option[] = "--gpu-schedule";
+    char persistent[] = "persistent";
+    char* schedule_arguments[] = {program, gpu_schedule_option, persistent};
+    assert(parse_arguments(3, schedule_arguments).config.gpu_schedule
+           == pathtracer::GpuSchedule::persistent);
+    assert(pathtracer::RenderConfig{}.gpu_schedule == pathtracer::GpuSchedule::blocks);
+    char bad_schedule[] = "dynamic";
+    char* bad_schedule_arguments[] = {program, gpu_schedule_option, bad_schedule};
+    assert_throws<std::invalid_argument>(
+        [&] { static_cast<void>(parse_arguments(3, bad_schedule_arguments)); });
+
     char unknown_backend[] = "metal";
     char* bad_backend_arguments[] = {program, backend_option, unknown_backend};
     assert_throws<std::invalid_argument>(

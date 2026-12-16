@@ -69,6 +69,16 @@ const char* to_string(Accel accel) noexcept {
     return "unknown";
 }
 
+const char* to_string(GpuSchedule schedule) noexcept {
+    switch (schedule) {
+    case GpuSchedule::blocks:
+        return "blocks";
+    case GpuSchedule::persistent:
+        return "persistent";
+    }
+    return "unknown";
+}
+
 const char* to_string(Backend backend) noexcept {
     switch (backend) {
     case Backend::cpu:
@@ -192,6 +202,16 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
                 require_value(index, argc, argv, option), option);
         } else if (option == "--gpu-block") {
             parse_gpu_block(require_value(index, argc, argv, option), arguments.config);
+        } else if (option == "--gpu-schedule") {
+            const auto value = require_value(index, argc, argv, option);
+            if (value == "blocks") {
+                arguments.config.gpu_schedule = GpuSchedule::blocks;
+            } else if (value == "persistent") {
+                arguments.config.gpu_schedule = GpuSchedule::persistent;
+            } else {
+                throw std::invalid_argument("--gpu-schedule expects 'blocks' or 'persistent', got '"
+                                            + std::string(value) + "'");
+            }
         } else if (option == "--bvh-leaf-size") {
             arguments.config.bvh_max_leaf_size = static_cast<std::uint32_t>(
                 parse_positive_integer(require_value(index, argc, argv, option), option));
@@ -232,6 +252,10 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "      --gpu-block <WxH|N>         CUDA: thread-block shape, WxH pixels or N threads\n"
         << "                                  over pixels in row order (default: 8x16;\n"
         << "                                  at most 1024 threads; the image does not depend on it)\n"
+        << "      --gpu-schedule <blocks|persistent>\n"
+        << "                                  CUDA: a thread per pixel, or persistent warps that\n"
+        << "                                  take 8x4 pixel tiles from a queue (default: blocks;\n"
+        << "                                  the image does not depend on it)\n"
         << "\n"
         << "Benchmarking:\n"
         << "      --stats-json <path>         Write timings and counters as JSON\n"

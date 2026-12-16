@@ -65,6 +65,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"tile_size", config.tile_size},
         {"gpu_samples_per_launch", config.gpu_samples_per_launch},
         {"gpu_block", gpu_block_string(config)},
+        {"gpu_schedule", to_string(config.gpu_schedule)},
         {"output", config.output_path.string()},
     };
     root["scene"] = {
@@ -113,6 +114,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
             {"kernel_local_bytes", gpu.kernel_local_bytes},
             {"kernel_blocks_per_sm", gpu.kernel_blocks_per_sm},
             {"kernel_warps_per_sm", gpu.kernel_warps_per_sm},
+            {"kernel_grid_blocks", gpu.kernel_grid_blocks},
         };
     } else {
         root["gpu"] = nullptr;

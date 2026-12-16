@@ -102,6 +102,7 @@ struct GpuTimings {
     std::size_t kernel_local_bytes{0};  // per thread: stack frame + spills
     int kernel_blocks_per_sm{0};      // resident blocks per SM at this block shape
     int kernel_warps_per_sm{0};       // = theoretical occupancy x 48 on sm_86
+    int kernel_grid_blocks{0};        // blocks per launch
 };
 
 // Memory use of a run. Allocation counts cover operator new only (std::vector,

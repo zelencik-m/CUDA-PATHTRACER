@@ -189,6 +189,44 @@ void test_block_shape_does_not_change_the_image() {
     }
 }
 
+// Persistent threads render the same pixels with the same samples in the
+// same order, only on other threads: bit-identical image and ray count. Three
+// launches check that the tile counter is reset; 100x57 leaves partial tiles
+// at the right and bottom edges; 64 and 256 threads per block change how many
+// warps share the queue.
+void test_persistent_matches_blocks() {
+    Loaded loaded = load("scenes/bench_mesh.json", 100, 57, 7);
+    loaded.config.gpu_samples_per_launch = 3;
+    const CudaRenderResult blocks = render_cuda(loaded.scene, loaded.config);
+    loaded.config.gpu_schedule = GpuSchedule::persistent;
+    for (const int threads : {64, 128, 256}) {
+        loaded.config.gpu_block_x = threads;
+        loaded.config.gpu_block_y = 1;
+        const CudaRenderResult persistent = render_cuda(loaded.scene, loaded.config);
+        const std::string where = "persistent, " + std::to_string(threads) + " threads: ";
+        check(persistent.rays == blocks.rays, where + "ray count differs");
+        check(persistent.timings.launches == 3, where + "launch count");
+        check(difference(persistent.image, blocks.image).rmse == 0.0, where + "image differs");
+        for (int y = 0; y < 57; ++y) {
+            for (int x = 0; x < 100; ++x) {
+                const Color& a = persistent.image.pixel(x, y);
+                const Color& b = blocks.image.pixel(x, y);
+                check(a.x() == b.x() && a.y() == b.y() && a.z() == b.z(),
+                      where + "pixel (" + std::to_string(x) + ", " + std::to_string(y)
+                          + ") differs");
+            }
+        }
+    }
+    loaded.config.gpu_block_x = 48;  // not a whole number of warps
+    bool threw = false;
+    try {
+        static_cast<void>(render_cuda(loaded.scene, loaded.config));
+    } catch (const std::invalid_argument&) {
+        threw = true;
+    }
+    check(threw, "persistent with 48 threads per block should be rejected");
+}
+
 // A BVH that is a single leaf has no interior node: traversal starts at a
 // leaf reference. Same image and ray count as brute force.
 void test_single_leaf_bvh_matches_brute_force() {
@@ -245,6 +283,7 @@ int main() {
         test_batch_size_does_not_change_the_image();
         test_block_shape_does_not_change_the_image();
         test_single_leaf_bvh_matches_brute_force();
+        test_persistent_matches_blocks();
         test_progress_reports_every_launch();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

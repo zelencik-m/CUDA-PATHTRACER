@@ -130,6 +130,36 @@ __device__ float3 trace(const GpuSceneView& scene, GpuRay ray, Pcg32& rng, int m
     return make_float3(0.0f, 0.0f, 0.0f);
 }
 
+// Adds samples [sample_begin, sample_end) of pixel (x, y), index `pixel`
+// (= y * width + x), to its sum, and
+// the rays traced to `rays`. Shared by both kernels, so they produce the same
+// image bit for bit.
+__device__ __forceinline__ void render_pixel(const GpuSceneView& scene, const MegaKernelParams& p,
+                                             int x, int y, std::uint32_t pixel,
+                                             float4* accumulation, unsigned& rays) {
+    // Start from the sum of earlier launches and add samples one at a time:
+    // the float additions happen in the same order however the samples are
+    // split into launches, so the image does not depend on the batch size.
+    float3 sum = xyz(accumulation[pixel]);
+    for (std::uint32_t sample = p.sample_begin; sample < p.sample_end; ++sample) {
+        Pcg32 rng = pcg32_for_sample(p.seed, pixel, sample);
+        float offset_x = 0.0f;
+        float offset_y = 0.0f;
+        if (p.jitter) {
+            offset_x = pcg32_next_float(rng) - 0.5f;
+            offset_y = pcg32_next_float(rng) - 0.5f;
+        }
+        // Camera::ray_for_pixel.
+        const float3 target = p.camera.upper_left
+            + (static_cast<float>(x) + offset_x) * p.camera.pixel_dx
+            + (static_cast<float>(y) + offset_y) * p.camera.pixel_dy;
+        const GpuRay ray{p.camera.origin, normalize(target - p.camera.origin)};
+        sum += trace(scene, ray, rng, p.max_bounces, rays);
+    }
+    accumulation[pixel] = make_float4(sum.x, sum.y, sum.z, 0.0f);
+}
+
+// One thread per pixel; the hardware block scheduler hands out blocks.
 __global__ void megakernel(GpuSceneView scene, MegaKernelParams p, float4* accumulation,
                            unsigned long long* ray_count) {
     int x;
@@ -152,29 +182,8 @@ __global__ void megakernel(GpuSceneView scene, MegaKernelParams p, float4* accum
         }
         pixel = static_cast<std::uint32_t>(y) * p.width + x;
     }
-
-    // Start from the sum of earlier launches and add samples one at a time:
-    // the float additions happen in the same order however the samples are
-    // split into launches, so the image does not depend on the batch size.
-    float3 sum = xyz(accumulation[pixel]);
     unsigned rays = 0;
-
-    for (std::uint32_t sample = p.sample_begin; sample < p.sample_end; ++sample) {
-        Pcg32 rng = pcg32_for_sample(p.seed, pixel, sample);
-        float offset_x = 0.0f;
-        float offset_y = 0.0f;
-        if (p.jitter) {
-            offset_x = pcg32_next_float(rng) - 0.5f;
-            offset_y = pcg32_next_float(rng) - 0.5f;
-        }
-        // Camera::ray_for_pixel.
-        const float3 target = p.camera.upper_left
-            + (static_cast<float>(x) + offset_x) * p.camera.pixel_dx
-            + (static_cast<float>(y) + offset_y) * p.camera.pixel_dy;
-        const GpuRay ray{p.camera.origin, normalize(target - p.camera.origin)};
-        sum += trace(scene, ray, rng, p.max_bounces, rays);
-    }
-    accumulation[pixel] = make_float4(sum.x, sum.y, sum.z, 0.0f);
+    render_pixel(scene, p, x, y, pixel, accumulation, rays);
 
     // One atomic per warp instead of per thread: sum the warp's counts first.
     // Threads that returned above are not in the mask.
@@ -185,15 +194,72 @@ __global__ void megakernel(GpuSceneView scene, MegaKernelParams p, float4* accum
     }
 }
 
+// Persistent threads (Aila & Laine 2009): the grid is only as large as the
+// GPU can keep resident, and each warp loops, taking the next 8x4 pixel tile
+// from a global counter until none are left. A warp that finishes early
+// starts new work at once, instead of its slot waiting until every warp of
+// its block is done (the block scheduler frees resources per block).
+// 8x4 tiles keep the warp footprint of the default 8x16 blocks (015).
+// Blocks must be 1D with a multiple of 32 threads.
+constexpr int tile_width = 8;
+constexpr int tile_height = 4;
+static_assert(tile_width * tile_height == 32);
+
+__global__ void megakernel_persistent(GpuSceneView scene, MegaKernelParams p,
+                                      float4* accumulation, unsigned long long* ray_count,
+                                      unsigned* next_tile) {
+    const unsigned lane = threadIdx.x % 32;
+    const unsigned tiles_x = (p.width + tile_width - 1) / tile_width;
+    const unsigned tiles = tiles_x * ((p.height + tile_height - 1) / tile_height);
+    unsigned rays = 0;
+    while (true) {
+        // One atomic per warp; the tile index is broadcast to all lanes. The
+        // whole warp leaves the loop together, so all 32 lanes are active at
+        // every __shfl_sync and at the reduction below.
+        unsigned tile = 0;
+        if (lane == 0) {
+            tile = atomicAdd(next_tile, 1u);
+        }
+        tile = __shfl_sync(0xffffffffu, tile, 0);
+        if (tile >= tiles) {
+            break;
+        }
+        const int x = static_cast<int>((tile % tiles_x) * tile_width + lane % tile_width);
+        const int y = static_cast<int>((tile / tiles_x) * tile_height + lane / tile_width);
+        if (x < p.width && y < p.height) {
+            render_pixel(scene, p, x, y, static_cast<std::uint32_t>(y) * p.width + x,
+                         accumulation, rays);
+        }
+    }
+    const unsigned warp_rays = __reduce_add_sync(0xffffffffu, rays);
+    if (lane == 0) {
+        atomicAdd(ray_count, static_cast<unsigned long long>(warp_rays));
+    }
+}
+
 }  // namespace
 
-MegaKernelResources megakernel_resources(dim3 block) {
+MegaKernelResources megakernel_resources(dim3 block, bool persistent) {
+    const void* kernel = persistent ? reinterpret_cast<const void*>(megakernel_persistent)
+                                    : reinterpret_cast<const void*>(megakernel);
     cudaFuncAttributes attributes{};
-    CUDA_CHECK(cudaFuncGetAttributes(&attributes, megakernel));
+    CUDA_CHECK(cudaFuncGetAttributes(&attributes, kernel));
     int blocks = 0;
     CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(
-        &blocks, megakernel, static_cast<int>(block.x * block.y * block.z), 0));
+        &blocks, kernel, static_cast<int>(block.x * block.y * block.z), 0));
     return {attributes.numRegs, attributes.localSizeBytes, blocks};
+}
+
+void launch_megakernel_persistent(const GpuSceneView& scene, const MegaKernelParams& params,
+                                  int block_threads, int blocks, float4* accumulation,
+                                  unsigned long long* ray_count, unsigned* next_tile,
+                                  cudaStream_t stream) {
+    // The counter starts at 0 for every launch; queued on the same stream, so
+    // it happens after the previous launch finished.
+    CUDA_CHECK(cudaMemsetAsync(next_tile, 0, sizeof(unsigned), stream));
+    megakernel_persistent<<<blocks, block_threads, 0, stream>>>(scene, params, accumulation,
+                                                                ray_count, next_tile);
+    CUDA_CHECK(cudaGetLastError());
 }
 
 void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params, dim3 block,

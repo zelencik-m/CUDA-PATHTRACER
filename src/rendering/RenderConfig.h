@@ -15,8 +15,16 @@ enum class Accel { none, bvh };
 // PATHTRACER_HAS_CUDA (see backend_available).
 enum class Backend { cpu, cuda };
 
+// CUDA backend: how pixels are handed to GPU threads (experiment 018).
+//   blocks:     one thread per pixel, a grid covering the image; the hardware
+//               starts a new block when a whole block has finished.
+//   persistent: only as many threads as fit on the GPU at once; each warp
+//               takes 8x4 pixel tiles from a global counter until none remain.
+enum class GpuSchedule { blocks, persistent };
+
 [[nodiscard]] const char* to_string(Accel accel) noexcept;
 [[nodiscard]] const char* to_string(Backend backend) noexcept;
+[[nodiscard]] const char* to_string(GpuSchedule schedule) noexcept;
 
 // True if this binary contains the backend's implementation.
 [[nodiscard]] bool backend_available(Backend backend) noexcept;
@@ -58,6 +66,9 @@ struct RenderConfig {
     int gpu_block_x{8};
     int gpu_block_y{16};
     bool gpu_block_linear{false};
+    // With GpuSchedule::persistent, blocks are 1D with gpu_block_x *
+    // gpu_block_y threads (a multiple of 32); the image does not depend on it.
+    GpuSchedule gpu_schedule{GpuSchedule::blocks};
 };
 
 // "16x16" for 2D blocks, "256" for linear (1D) blocks: the --gpu-block syntax.
