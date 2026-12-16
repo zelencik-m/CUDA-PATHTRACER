@@ -112,29 +112,41 @@ __device__ __forceinline__ float intersect_primitive(const GpuSceneView& scene,
         : intersect_triangle(scene.triangles[ref.index], ray, t_min, t_max);
 }
 
-// The CPU's slab test (geometry/Aabb.h) in float: the entry distance clipped
-// to [t_min, t_max], or gpu_no_hit. Written with the same comparisons, not
-// fminf/fmaxf, so NaN (0 * inf, a ray in a slab's plane) is ignored the same way.
-__device__ __forceinline__ float intersect_aabb(const GpuBvhNode& node, float3 origin,
-                                                float3 inv_direction, float t_min,
-                                                float t_max) {
-    const float o[3] = {origin.x, origin.y, origin.z};
-    const float inv[3] = {inv_direction.x, inv_direction.y, inv_direction.z};
-#pragma unroll
-    for (int axis = 0; axis < 3; ++axis) {
-        const bool negative = inv[axis] < 0.0f;
-        const float near_plane = negative ? node.max[axis] : node.min[axis];
-        const float far_plane = negative ? node.min[axis] : node.max[axis];
-        const float t_near = (near_plane - o[axis]) * inv[axis];
-        const float t_far = (far_plane - o[axis]) * inv[axis];
-        t_min = t_near > t_min ? t_near : t_min;
-        t_max = t_far < t_max ? t_far : t_max;
-    }
+// One axis of the CPU's slab test (geometry/Aabb.h) in float. Written with the
+// same comparisons, not fminf/fmaxf, so NaN (0 * inf, a ray in a slab's plane)
+// is ignored the same way.
+__device__ __forceinline__ void clip_slab(float lo, float hi, float origin, float inv,
+                                          float& t_min, float& t_max) {
+    const bool negative = inv < 0.0f;
+    const float near_plane = negative ? hi : lo;
+    const float far_plane = negative ? lo : hi;
+    const float t_near = (near_plane - origin) * inv;
+    const float t_far = (far_plane - origin) * inv;
+    t_min = t_near > t_min ? t_near : t_min;
+    t_max = t_far < t_max ? t_far : t_max;
+}
+
+// Entry distance of a child box clipped to [t_min, t_max], or gpu_no_hit.
+// xy = (min.x, max.x, min.y, max.y); the z bounds come separately because
+// GpuBvhNode stores both children's z bounds in one float4.
+__device__ __forceinline__ float intersect_child_box(float4 xy, float z_lo, float z_hi,
+                                                     float3 origin, float3 inv, float t_min,
+                                                     float t_max) {
+    clip_slab(xy.x, xy.y, origin.x, inv.x, t_min, t_max);
+    clip_slab(xy.z, xy.w, origin.y, inv.y, t_min, t_max);
+    clip_slab(z_lo, z_hi, origin.z, inv.z, t_min, t_max);
     return t_min <= t_max ? t_min : gpu_no_hit;
 }
 
 // Bvh::intersect on the GPU: an explicit stack instead of recursion, nearer
 // child visited first, subtrees entered beyond the closest hit skipped.
+// Visits the same nodes in the same order as the CPU.
+//
+// The stack holds child references (GpuTypes.h) and the distance at which
+// each child's box was entered. Popping an interior reference loads one
+// 64-byte node holding both children's boxes; popping a leaf reference tests
+// its primitives with no node load at all. The root's own box is not tested:
+// its children's boxes lie inside it, so this changes no result.
 //
 // The stack is a per-thread array indexed at run time, so it lives in local
 // memory (per-thread DRAM, cached in L1/L2), not in registers. 64 entries
@@ -145,17 +157,12 @@ __device__ __forceinline__ GpuHit closest_hit_bvh(const GpuSceneView& scene, con
     const float3 inv = make_float3(1.0f / ray.direction.x, 1.0f / ray.direction.y,
                                    1.0f / ray.direction.z);
 
-    const float t_root = intersect_aabb(scene.bvh_nodes[0], ray.origin, inv, t_min, hit.t);
-    if (t_root == gpu_no_hit) {
-        return hit;
-    }
-
     constexpr int stack_capacity = 64;
-    std::uint32_t stack_node[stack_capacity];
+    std::uint32_t stack_ref[stack_capacity];
     float stack_t[stack_capacity];
     int size = 0;
-    stack_node[size] = 0;
-    stack_t[size] = t_root;
+    stack_ref[size] = scene.bvh_root;
+    stack_t[size] = t_min;
     ++size;
 
     while (size > 0) {
@@ -164,41 +171,47 @@ __device__ __forceinline__ GpuHit closest_hit_bvh(const GpuSceneView& scene, con
         if (stack_t[size] >= hit.t) {
             continue;
         }
-        const GpuBvhNode& node = scene.bvh_nodes[stack_node[size]];
+        const std::uint32_t ref = stack_ref[size];
 
-        if (node.count > 0) {  // leaf
-            const std::uint32_t end = node.first_or_left + node.count;
-            for (std::uint32_t i = node.first_or_left; i < end; ++i) {
-                const GpuPrimitiveRef ref = scene.bvh_primitives[i];
-                const float t = intersect_primitive(scene, ref, ray, t_min, hit.t);
+        if (gpu_bvh_is_leaf(ref)) {
+            const std::uint32_t first = gpu_bvh_leaf_first(ref);
+            const std::uint32_t end = first + gpu_bvh_leaf_count(ref);
+            for (std::uint32_t i = first; i < end; ++i) {
+                const GpuPrimitiveRef prim = scene.bvh_primitives[i];
+                const float t = intersect_primitive(scene, prim, ray, t_min, hit.t);
                 if (t != gpu_no_hit) {
-                    hit = {t, ref.kind, ref.index, true};
+                    hit = {t, prim.kind, prim.index, true};
                 }
             }
             continue;
         }
 
-        const std::uint32_t left = node.first_or_left;
-        const std::uint32_t right = left + 1;
-        const float t_left = intersect_aabb(scene.bvh_nodes[left], ray.origin, inv, t_min, hit.t);
+        // Four aligned 16-byte loads (LDG.E.128), all independent of each other.
+        const GpuBvhNode& node = scene.bvh_nodes[ref];
+        const float4 left_xy = node.left_xy;
+        const float4 right_xy = node.right_xy;
+        const float4 z = node.z;
+        const uint4 children = node.children;
+        const float t_left =
+            intersect_child_box(left_xy, z.x, z.y, ray.origin, inv, t_min, hit.t);
         const float t_right =
-            intersect_aabb(scene.bvh_nodes[right], ray.origin, inv, t_min, hit.t);
+            intersect_child_box(right_xy, z.z, z.w, ray.origin, inv, t_min, hit.t);
         const bool hit_left = t_left != gpu_no_hit;
         const bool hit_right = t_right != gpu_no_hit;
         // Push the nearer child last so it is visited first.
         if (hit_left && hit_right) {
             const bool left_first = t_left <= t_right;
-            stack_node[size] = left_first ? right : left;
+            stack_ref[size] = left_first ? children.y : children.x;
             stack_t[size] = left_first ? t_right : t_left;
-            stack_node[size + 1] = left_first ? left : right;
+            stack_ref[size + 1] = left_first ? children.x : children.y;
             stack_t[size + 1] = left_first ? t_left : t_right;
             size += 2;
         } else if (hit_left) {
-            stack_node[size] = left;
+            stack_ref[size] = children.x;
             stack_t[size] = t_left;
             ++size;
         } else if (hit_right) {
-            stack_node[size] = right;
+            stack_ref[size] = children.y;
             stack_t[size] = t_right;
             ++size;
         }
@@ -229,7 +242,7 @@ __device__ __forceinline__ GpuHit closest_hit_brute_force(const GpuSceneView& sc
 // The BVH if the scene has one (--accel bvh), otherwise brute force.
 __device__ __forceinline__ GpuHit closest_hit(const GpuSceneView& scene, const GpuRay& ray,
                                               float t_min, float t_max) {
-    return scene.bvh_node_count > 0 ? closest_hit_bvh(scene, ray, t_min, t_max)
+    return scene.bvh_primitive_count > 0 ? closest_hit_bvh(scene, ray, t_min, t_max)
                                     : closest_hit_brute_force(scene, ray, t_min, t_max);
 }
 

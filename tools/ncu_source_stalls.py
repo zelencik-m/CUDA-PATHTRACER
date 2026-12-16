@@ -21,18 +21,44 @@ import subprocess
 import sys
 import tempfile
 
-# (name, file, first line, last line). Lines of src/cuda/GpuIntersect.h at
-# 39cefa5; update when the file changes. Anything else counts as "other".
-REGIONS = [
-    ("sphere test", "GpuIntersect.h", 36, 75),
-    ("triangle test", "GpuIntersect.h", 76, 105),
-    ("primitive ref + dispatch", "GpuIntersect.h", 106, 112),
-    ("slab test (child boxes)", "GpuIntersect.h", 113, 135),
-    ("traversal setup", "GpuIntersect.h", 136, 160),
-    ("stack pop + node load", "GpuIntersect.h", 161, 169),
-    ("leaf loop", "GpuIntersect.h", 170, 178),
-    ("child order + push", "GpuIntersect.h", 179, 236),
+# Regions of src/cuda/GpuIntersect.h, found by anchor text in the copy of the
+# file the binary was compiled from (its path is in the line table), so one
+# table works across versions. A region starts at the first line matching one
+# of its patterns and ends before the next region's start. Lines outside every
+# region count as "other". Patterns cover the 32-byte-node traversal (up to
+# e428a00) and the 64-byte-node one (experiment 017).
+REGION_FILE = "GpuIntersect.h"
+REGION_ANCHORS = [
+    ("sphere test", [r"float intersect_sphere\("]),
+    ("triangle test", [r"float intersect_triangle\("]),
+    ("primitive ref + dispatch", [r"float intersect_primitive\("]),
+    ("slab test (child boxes)", [r"float intersect_aabb\(", r"void clip_slab\("]),
+    ("traversal setup", [r"GpuHit closest_hit_bvh\("]),
+    ("stack pop (+ node load before e428a00)", [r"while \(size > 0\)"]),
+    ("leaf loop", [r"if \(node\.count > 0\)", r"if \(gpu_bvh_is_leaf\(ref\)\)"]),
+    ("child order + push (+ node load from 017)",
+     [r"const std::uint32_t left = node\.first_or_left;", r"// Four aligned 16-byte loads"]),
+    (None, [r"GpuHit closest_hit_brute_force\("]),
 ]
+
+
+def find_regions(source_path):
+    """[(name, first line, last line)] for the regions found in source_path."""
+    lines = pathlib.Path(source_path).read_text().splitlines()
+    starts = []
+    for name, patterns in REGION_ANCHORS:
+        for number, text in enumerate(lines, start=1):
+            if any(re.search(p, text) for p in patterns):
+                # A region starts at its comment block, if one precedes it.
+                while number > 1 and lines[number - 2].lstrip().startswith("//"):
+                    number -= 1
+                starts.append((number, name))
+                break
+        else:
+            sys.exit(f"region anchor not found in {source_path}: {patterns}")
+    starts.sort()
+    return [(name, first, nxt - 1)
+            for (first, name), (nxt, _) in zip(starts, starts[1:]) if name]
 
 
 def line_table(binary, kernel):
@@ -47,7 +73,7 @@ def line_table(binary, kernel):
                 break
         else:
             sys.exit(f"no cubin in {binary} contains {kernel}")
-    table, current, inside = {}, ("?", 0), False
+    table, current, inside, paths = {}, ("?", 0), False, {}
     for text in sass.splitlines():
         if text.startswith(".text."):
             inside = kernel in text
@@ -56,12 +82,13 @@ def line_table(binary, kernel):
         m = re.search(r'File "(.*)", line (\d+)', text)
         if m:
             current = (m.group(1).split("/")[-1], int(m.group(2)))
+            paths[current[0]] = m.group(1)
             continue
         m = re.match(r"\s+/\*([0-9a-f]{4,})\*/\s+(.*?)\s*;", text)
         if m:
             op = re.sub(r"^@!?U?P\w+\s+", "", m.group(2)).split()[0].split(".")[0]
             table[int(m.group(1), 16)] = (*current, op)
-    return table
+    return table, paths
 
 
 def main():
@@ -72,7 +99,8 @@ def main():
     parser.add_argument("--lines", type=int, default=20, help="hottest source lines to print")
     args = parser.parse_args()
 
-    table = line_table(args.binary, args.kernel)
+    table, paths = line_table(args.binary, args.kernel)
+    regions = find_regions(paths[REGION_FILE])
     out = subprocess.run(["ncu", "-i", args.report, "--page", "source", "--csv",
                           "--print-source", "sass"], capture_output=True, text=True, check=True)
     rows = list(csv.reader(io.StringIO(out.stdout)))
@@ -90,7 +118,7 @@ def main():
     total = collections.Counter()
     for row in data:
         file, line, op = table.get(int(row[col["Address"]], 16) - base, ("?", 0, "?"))
-        region = next((name for name, f, a, b in REGIONS if f == file and a <= line <= b),
+        region = next((name for name, a, b in regions if file == REGION_FILE and a <= line <= b),
                       "other (shading, RNG, math helpers)")
         sample = collections.Counter({
             "samples": value(row, "# Samples"),

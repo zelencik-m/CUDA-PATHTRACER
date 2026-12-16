@@ -189,6 +189,32 @@ void test_block_shape_does_not_change_the_image() {
     }
 }
 
+// A BVH that is a single leaf has no interior node: traversal starts at a
+// leaf reference. Same image and ray count as brute force.
+void test_single_leaf_bvh_matches_brute_force() {
+    Scene scene;
+    // Concentric spheres (glass around an emitter): their centroids coincide,
+    // so the builder cannot split them and makes one leaf.
+    const MaterialId glass = scene.add_material(Dielectric{1.5});
+    const MaterialId light = scene.add_material(Emission{Color{4.0, 4.0, 4.0}});
+    scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.5, glass);
+    scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.25, light);
+    RenderConfig config;
+    config.width = 64;
+    config.height = 36;
+    config.samples_per_pixel = 4;
+    config.max_bounces = 8;
+    config.accel = Accel::none;
+    const CudaRenderResult brute = render_cuda(scene, config);
+    scene.build_bvh();
+    check(scene.bvh().nodes().size() == 1, "expected a single-leaf BVH");
+    config.accel = Accel::bvh;
+    const CudaRenderResult bvh = render_cuda(scene, config);
+    check(bvh.rays == brute.rays, "single-leaf BVH: ray count differs from brute force");
+    check(difference(bvh.image, brute.image).rmse == 0.0,
+          "single-leaf BVH: image differs from brute force");
+}
+
 // Progress is reported once per finished launch, ending at (launches, launches).
 void test_progress_reports_every_launch() {
     Loaded loaded = load("scenes/light.json", 32, 18, 10);
@@ -218,6 +244,7 @@ int main() {
         test_brute_force_matches_cpu();
         test_batch_size_does_not_change_the_image();
         test_block_shape_does_not_change_the_image();
+        test_single_leaf_bvh_matches_brute_force();
         test_progress_reports_every_launch();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
