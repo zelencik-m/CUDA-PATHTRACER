@@ -132,6 +132,14 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
     params.max_bounces = config.max_bounces;
     params.seed = config.seed;
     params.jitter = config.samples_per_pixel > 1;
+    params.linear_pixels = config.gpu_block_linear;
+    if (config.gpu_block_x <= 0 || config.gpu_block_y <= 0
+        || config.gpu_block_x * config.gpu_block_y > 1024
+        || (config.gpu_block_linear && config.gpu_block_y != 1)) {
+        throw std::invalid_argument("invalid gpu block shape " + gpu_block_string(config));
+    }
+    const dim3 block(static_cast<unsigned>(config.gpu_block_x),
+                     static_cast<unsigned>(config.gpu_block_y));
 
     // Queue every launch at once, each followed by an event. The GPU runs
     // them back to back with no host round trip in between; the host then
@@ -148,7 +156,8 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
     for (int i = 0; i < launches; ++i) {
         params.sample_begin = static_cast<std::uint32_t>(i) * per_launch;
         params.sample_end = std::min(spp, params.sample_begin + per_launch);
-        launch_megakernel(device_scene.view(), params, accumulation.get(), ray_count.get());
+        launch_megakernel(device_scene.view(), params, block, accumulation.get(),
+                          ray_count.get());
         done[static_cast<std::size_t>(i)].record();
     }
     if (progress_callback) {

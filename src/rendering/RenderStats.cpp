@@ -64,6 +64,7 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
         {"threads", config.threads},
         {"tile_size", config.tile_size},
         {"gpu_samples_per_launch", config.gpu_samples_per_launch},
+        {"gpu_block", gpu_block_string(config)},
         {"output", config.output_path.string()},
     };
     root["scene"] = {

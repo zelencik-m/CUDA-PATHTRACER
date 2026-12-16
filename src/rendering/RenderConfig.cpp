@@ -29,7 +29,35 @@ std::string_view require_value(int& index, int argc, char* argv[], std::string_v
     return argv[++index];
 }
 
+// "WxH" (2D block) or "N" (linear block of N threads). A CUDA block holds at
+// most 1024 threads.
+void parse_gpu_block(std::string_view value, RenderConfig& config) {
+    constexpr std::string_view option = "--gpu-block";
+    const auto separator = value.find('x');
+    int x = 0;
+    int y = 1;
+    if (separator == std::string_view::npos) {
+        x = parse_positive_integer(value, option);
+    } else {
+        x = parse_positive_integer(value.substr(0, separator), option);
+        y = parse_positive_integer(value.substr(separator + 1), option);
+    }
+    if (static_cast<long long>(x) * y > 1024) {
+        throw std::invalid_argument("--gpu-block allows at most 1024 threads, got '"
+                                    + std::string(value) + "'");
+    }
+    config.gpu_block_x = x;
+    config.gpu_block_y = y;
+    config.gpu_block_linear = separator == std::string_view::npos;
+}
+
 }  // namespace
+
+std::string gpu_block_string(const RenderConfig& config) {
+    return config.gpu_block_linear
+        ? std::to_string(config.gpu_block_x)
+        : std::to_string(config.gpu_block_x) + "x" + std::to_string(config.gpu_block_y);
+}
 
 const char* to_string(Accel accel) noexcept {
     switch (accel) {
@@ -162,6 +190,8 @@ ParsedArguments parse_arguments(int argc, char* argv[]) {
         } else if (option == "--gpu-batch") {
             arguments.config.gpu_samples_per_launch = parse_positive_integer(
                 require_value(index, argc, argv, option), option);
+        } else if (option == "--gpu-block") {
+            parse_gpu_block(require_value(index, argc, argv, option), arguments.config);
         } else if (option == "--bvh-leaf-size") {
             arguments.config.bvh_max_leaf_size = static_cast<std::uint32_t>(
                 parse_positive_integer(require_value(index, argc, argv, option), option));
@@ -199,6 +229,9 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "                                  The image does not depend on threads or tile size.\n"
         << "      --gpu-batch <n>             CUDA: samples per pixel per kernel launch\n"
         << "                                  (default: 16; the image does not depend on it)\n"
+        << "      --gpu-block <WxH|N>         CUDA: thread-block shape, WxH pixels or N threads\n"
+        << "                                  over pixels in row order (default: 16x16;\n"
+        << "                                  at most 1024 threads; the image does not depend on it)\n"
         << "\n"
         << "Benchmarking:\n"
         << "      --stats-json <path>         Write timings and counters as JSON\n"

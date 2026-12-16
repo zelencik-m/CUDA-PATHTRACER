@@ -158,6 +158,37 @@ void test_batch_size_does_not_change_the_image() {
     }
 }
 
+// Each pixel is computed by one thread from its own random sequence, so the
+// thread-block shape changes speed only: bit-identical image and ray count.
+// 100x57 is not a multiple of any block, so edge blocks have idle threads.
+void test_block_shape_does_not_change_the_image() {
+    Loaded loaded = load("scenes/bench_mesh.json", 100, 57, 3);
+    const CudaRenderResult reference = render_cuda(loaded.scene, loaded.config);  // 16x16
+    struct Shape {
+        int x, y;
+        bool linear;
+    };
+    for (const Shape shape : {Shape{8, 8, false}, Shape{32, 4, false}, Shape{32, 8, false},
+                              Shape{7, 3, false}, Shape{128, 1, true}, Shape{256, 1, true},
+                              Shape{96, 1, true}}) {
+        loaded.config.gpu_block_x = shape.x;
+        loaded.config.gpu_block_y = shape.y;
+        loaded.config.gpu_block_linear = shape.linear;
+        const CudaRenderResult result = render_cuda(loaded.scene, loaded.config);
+        const std::string where = "block " + gpu_block_string(loaded.config) + ": ";
+        check(result.rays == reference.rays, where + "ray count differs");
+        for (int y = 0; y < 57; ++y) {
+            for (int x = 0; x < 100; ++x) {
+                const Color& a = result.image.pixel(x, y);
+                const Color& b = reference.image.pixel(x, y);
+                check(a.x() == b.x() && a.y() == b.y() && a.z() == b.z(),
+                      where + "pixel (" + std::to_string(x) + ", " + std::to_string(y)
+                          + ") differs");
+            }
+        }
+    }
+}
+
 // Progress is reported once per finished launch, ending at (launches, launches).
 void test_progress_reports_every_launch() {
     Loaded loaded = load("scenes/light.json", 32, 18, 10);
@@ -186,6 +217,7 @@ int main() {
         test_meshes_match_cpu();
         test_brute_force_matches_cpu();
         test_batch_size_does_not_change_the_image();
+        test_block_shape_does_not_change_the_image();
         test_progress_reports_every_launch();
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

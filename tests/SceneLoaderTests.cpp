@@ -294,6 +294,26 @@ int main() {
     assert_throws<std::invalid_argument>(
         [&] { static_cast<void>(parse_arguments(3, bad_gpu_batch_arguments)); });
 
+    char gpu_block_option[] = "--gpu-block";
+    char block_32x4[] = "32x4";
+    char* block_2d_arguments[] = {program, gpu_block_option, block_32x4};
+    const auto block_2d = parse_arguments(3, block_2d_arguments).config;
+    assert(block_2d.gpu_block_x == 32 && block_2d.gpu_block_y == 4 && !block_2d.gpu_block_linear);
+    assert(pathtracer::gpu_block_string(block_2d) == "32x4");
+    char block_128[] = "128";
+    char* block_linear_arguments[] = {program, gpu_block_option, block_128};
+    const auto block_linear = parse_arguments(3, block_linear_arguments).config;
+    assert(block_linear.gpu_block_x == 128 && block_linear.gpu_block_y == 1
+           && block_linear.gpu_block_linear);
+    assert(pathtracer::gpu_block_string(block_linear) == "128");
+    assert(pathtracer::gpu_block_string(pathtracer::RenderConfig{}) == "16x16");
+    for (const char* bad : {"64x32", "2048", "0x4", "16x", "x16", "16y16", ""}) {
+        std::string bad_value = bad;
+        char* bad_block_arguments[] = {program, gpu_block_option, bad_value.data()};
+        assert_throws<std::invalid_argument>(
+            [&] { static_cast<void>(parse_arguments(3, bad_block_arguments)); });
+    }
+
     char unknown_backend[] = "metal";
     char* bad_backend_arguments[] = {program, backend_option, unknown_backend};
     assert_throws<std::invalid_argument>(

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <iosfwd>
+#include <string>
 
 #include "math/Vec3.h"
 
@@ -45,7 +46,18 @@ struct RenderConfig {
     // CUDA backend: samples per pixel per kernel launch. Short launches keep
     // the GPU responsive and give progress updates; the image does not depend on it.
     int gpu_samples_per_launch{16};
+    // CUDA backend: thread-block shape of the megakernel; the image does not
+    // depend on it. 2D blocks cover a gpu_block_x by gpu_block_y pixel
+    // rectangle. With gpu_block_linear, blocks are 1D (gpu_block_x threads,
+    // gpu_block_y must be 1) and threads take pixels in row-major order, so
+    // a block can wrap from the end of one row to the start of the next.
+    int gpu_block_x{16};
+    int gpu_block_y{16};
+    bool gpu_block_linear{false};
 };
+
+// "16x16" for 2D blocks, "256" for linear (1D) blocks: the --gpu-block syntax.
+[[nodiscard]] std::string gpu_block_string(const RenderConfig& config);
 
 struct ParsedArguments {
     RenderConfig config;

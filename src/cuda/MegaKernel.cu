@@ -132,12 +132,26 @@ __device__ float3 trace(const GpuSceneView& scene, GpuRay ray, Pcg32& rng, int m
 
 __global__ void megakernel(GpuSceneView scene, MegaKernelParams p, float4* accumulation,
                            unsigned long long* ray_count) {
-    const int x = blockIdx.x * blockDim.x + threadIdx.x;
-    const int y = blockIdx.y * blockDim.y + threadIdx.y;
-    if (x >= p.width || y >= p.height) {
-        return;
+    int x;
+    int y;
+    std::uint32_t pixel;
+    if (p.linear_pixels) {
+        // 1D grid over the pixels in row-major order: no idle threads at the
+        // end of rows, but a warp can span two rows.
+        pixel = blockIdx.x * blockDim.x + threadIdx.x;
+        if (pixel >= static_cast<std::uint32_t>(p.width) * p.height) {
+            return;
+        }
+        x = static_cast<int>(pixel % p.width);
+        y = static_cast<int>(pixel / p.width);
+    } else {
+        x = blockIdx.x * blockDim.x + threadIdx.x;
+        y = blockIdx.y * blockDim.y + threadIdx.y;
+        if (x >= p.width || y >= p.height) {
+            return;
+        }
+        pixel = static_cast<std::uint32_t>(y) * p.width + x;
     }
-    const std::uint32_t pixel = static_cast<std::uint32_t>(y) * p.width + x;
 
     // Start from the sum of earlier launches and add samples one at a time:
     // the float additions happen in the same order however the samples are
@@ -173,11 +187,16 @@ __global__ void megakernel(GpuSceneView scene, MegaKernelParams p, float4* accum
 
 }  // namespace
 
-void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params,
+void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params, dim3 block,
                        float4* accumulation, unsigned long long* ray_count, cudaStream_t stream) {
-    const dim3 block(16, 16);
-    const dim3 grid((params.width + block.x - 1) / block.x,
+    dim3 grid;
+    if (params.linear_pixels) {
+        const unsigned pixels = static_cast<unsigned>(params.width) * params.height;
+        grid = dim3((pixels + block.x - 1) / block.x);
+    } else {
+        grid = dim3((params.width + block.x - 1) / block.x,
                     (params.height + block.y - 1) / block.y);
+    }
     megakernel<<<grid, block, 0, stream>>>(scene, params, accumulation, ray_count);
     CUDA_CHECK(cudaGetLastError());
 }

@@ -25,13 +25,17 @@ struct MegaKernelParams {
     // Jitter camera rays inside the pixel. The CPU does so only when the whole
     // render uses more than one sample per pixel; this must match it.
     bool jitter;
+    // Linear (1D) blocks: thread i of the grid renders pixel i in row-major
+    // order. Otherwise 2D blocks, each covering a rectangle of pixels.
+    bool linear_pixels;
 };
 
 // Adds the radiance of samples [sample_begin, sample_end) to accumulation[pixel]
 // (xyz = sum of linear RGB over all samples so far) and the number of rays
 // traced to *ray_count. Asynchronous: returns once the kernel is queued.
-// The block shape is chosen here; week 3 experiments with it.
-void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params,
+// `block` is the thread-block shape: (x, y) pixels, or (x, 1) with
+// params.linear_pixels. It changes speed, never the image.
+void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params, dim3 block,
                        float4* accumulation, unsigned long long* ray_count,
                        cudaStream_t stream = nullptr);
 
