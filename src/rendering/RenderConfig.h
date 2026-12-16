@@ -51,7 +51,11 @@ struct RenderConfig {
     // rectangle. With gpu_block_linear, blocks are 1D (gpu_block_x threads,
     // gpu_block_y must be 1) and threads take pixels in row-major order, so
     // a block can wrap from the end of one row to the start of the next.
-    int gpu_block_x{16};
+    // Default 8x16 (experiment 015): each warp covers a compact 8x4 pixel
+    // tile, whose rays stay more coherent than a 16x2 or 32x1 strip's, and
+    // 128-thread blocks fit 9 per SM at 56 registers (75% occupancy, vs 67%
+    // for 256-thread blocks). 3% faster than 16x16 on bunny-1080p.
+    int gpu_block_x{8};
     int gpu_block_y{16};
     bool gpu_block_linear{false};
 };

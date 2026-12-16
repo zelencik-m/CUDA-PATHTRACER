@@ -1302,7 +1302,7 @@ def main():
     r.add_argument("--backend", choices=["cpu", "cuda"],
                    help="renderer backend (default: renderer default, cpu); cuda needs --preset cuda-release")
     r.add_argument("--gpu-block", metavar="WxH|N",
-                   help="CUDA thread-block shape, e.g. 16x16 or 256 (default: renderer default, 16x16)")
+                   help="CUDA thread-block shape, e.g. 16x16 or 256 (default: renderer default, 8x16)")
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="compare two result files (--markdown for notes)")

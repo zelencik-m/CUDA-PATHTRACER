@@ -230,7 +230,7 @@ void print_usage(std::ostream& output, const char* executable_name) {
         << "      --gpu-batch <n>             CUDA: samples per pixel per kernel launch\n"
         << "                                  (default: 16; the image does not depend on it)\n"
         << "      --gpu-block <WxH|N>         CUDA: thread-block shape, WxH pixels or N threads\n"
-        << "                                  over pixels in row order (default: 16x16;\n"
+        << "                                  over pixels in row order (default: 8x16;\n"
         << "                                  at most 1024 threads; the image does not depend on it)\n"
         << "\n"
         << "Benchmarking:\n"

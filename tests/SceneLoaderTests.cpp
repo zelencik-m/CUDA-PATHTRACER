@@ -306,7 +306,7 @@ int main() {
     assert(block_linear.gpu_block_x == 128 && block_linear.gpu_block_y == 1
            && block_linear.gpu_block_linear);
     assert(pathtracer::gpu_block_string(block_linear) == "128");
-    assert(pathtracer::gpu_block_string(pathtracer::RenderConfig{}) == "16x16");
+    assert(pathtracer::gpu_block_string(pathtracer::RenderConfig{}) == "8x16");
     for (const char* bad : {"64x32", "2048", "0x4", "16x", "x16", "16y16", ""}) {
         std::string bad_value = bad;
         char* bad_block_arguments[] = {program, gpu_block_option, bad_value.data()};

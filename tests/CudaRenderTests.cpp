@@ -163,12 +163,12 @@ void test_batch_size_does_not_change_the_image() {
 // 100x57 is not a multiple of any block, so edge blocks have idle threads.
 void test_block_shape_does_not_change_the_image() {
     Loaded loaded = load("scenes/bench_mesh.json", 100, 57, 3);
-    const CudaRenderResult reference = render_cuda(loaded.scene, loaded.config);  // 16x16
+    const CudaRenderResult reference = render_cuda(loaded.scene, loaded.config);  // 8x16
     struct Shape {
         int x, y;
         bool linear;
     };
-    for (const Shape shape : {Shape{8, 8, false}, Shape{32, 4, false}, Shape{32, 8, false},
+    for (const Shape shape : {Shape{16, 16, false}, Shape{8, 8, false}, Shape{32, 4, false}, Shape{32, 8, false},
                               Shape{7, 3, false}, Shape{128, 1, true}, Shape{256, 1, true},
                               Shape{96, 1, true}}) {
         loaded.config.gpu_block_x = shape.x;
