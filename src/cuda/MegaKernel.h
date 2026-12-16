@@ -3,6 +3,7 @@
 // The megakernel: one thread per pixel runs whole paths (camera ray, every
 // bounce, shading) in one kernel. Only for .cu files.
 
+#include <cstddef>
 #include <cstdint>
 
 #include <cuda_runtime.h>
@@ -33,6 +34,15 @@ struct MegaKernelParams {
 // Adds the radiance of samples [sample_begin, sample_end) to accumulation[pixel]
 // (xyz = sum of linear RGB over all samples so far) and the number of rays
 // traced to *ray_count. Asynchronous: returns once the kernel is queued.
+// Compiled resources of the megakernel and how many blocks of `block` threads
+// fit on one SM (the theoretical occupancy).
+struct MegaKernelResources {
+    int registers;
+    std::size_t local_bytes;
+    int blocks_per_sm;
+};
+MegaKernelResources megakernel_resources(dim3 block);
+
 // `block` is the thread-block shape: (x, y) pixels, or (x, 1) with
 // params.linear_pixels. It changes speed, never the image.
 void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params, dim3 block,

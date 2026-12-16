@@ -187,6 +187,15 @@ __global__ void megakernel(GpuSceneView scene, MegaKernelParams p, float4* accum
 
 }  // namespace
 
+MegaKernelResources megakernel_resources(dim3 block) {
+    cudaFuncAttributes attributes{};
+    CUDA_CHECK(cudaFuncGetAttributes(&attributes, megakernel));
+    int blocks = 0;
+    CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(
+        &blocks, megakernel, static_cast<int>(block.x * block.y * block.z), 0));
+    return {attributes.numRegs, attributes.localSizeBytes, blocks};
+}
+
 void launch_megakernel(const GpuSceneView& scene, const MegaKernelParams& params, dim3 block,
                        float4* accumulation, unsigned long long* ray_count, cudaStream_t stream) {
     dim3 grid;

@@ -140,6 +140,12 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
     }
     const dim3 block(static_cast<unsigned>(config.gpu_block_x),
                      static_cast<unsigned>(config.gpu_block_y));
+    const MegaKernelResources resources = megakernel_resources(block);
+    timings.kernel_registers = resources.registers;
+    timings.kernel_local_bytes = resources.local_bytes;
+    timings.kernel_blocks_per_sm = resources.blocks_per_sm;
+    timings.kernel_warps_per_sm =
+        resources.blocks_per_sm * static_cast<int>((block.x * block.y + 31) / 32);
 
     // Queue every launch at once, each followed by an event. The GPU runs
     // them back to back with no host round trip in between; the host then

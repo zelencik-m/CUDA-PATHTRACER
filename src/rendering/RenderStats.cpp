@@ -109,6 +109,10 @@ void write_stats_json(const std::filesystem::path& path, const RunStats& stats) 
             {"scene_bytes", gpu.scene_bytes},
             {"launches", gpu.launches},
             {"samples_per_launch", gpu.samples_per_launch},
+            {"kernel_registers", gpu.kernel_registers},
+            {"kernel_local_bytes", gpu.kernel_local_bytes},
+            {"kernel_blocks_per_sm", gpu.kernel_blocks_per_sm},
+            {"kernel_warps_per_sm", gpu.kernel_warps_per_sm},
         };
     } else {
         root["gpu"] = nullptr;
