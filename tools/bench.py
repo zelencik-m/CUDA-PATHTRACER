@@ -270,7 +270,8 @@ def binary_for(preset):
     return REPO / "build" / preset / "pathtracer"
 
 
-def case_args(case, spp=None, threads=None, tile_size=None, backend=None):
+def case_args(case, spp=None, threads=None, tile_size=None, backend=None, gpu_block=None,
+              gpu_schedule=None):
     # Repo-relative paths (the renderer runs with cwd=REPO) keep machine-specific
     # absolute paths out of the committed result files.
     args = ["--scene", case["scene"],
@@ -286,16 +287,22 @@ def case_args(case, spp=None, threads=None, tile_size=None, backend=None):
         args += ["--tile-size", str(tile_size)]
     if backend is not None:
         args += ["--backend", backend]
+    # Like threads: changes speed only (tested bit for bit), not the workload.
+    if gpu_block is not None:
+        args += ["--gpu-block", gpu_block]
+    if gpu_schedule is not None:
+        args += ["--gpu-schedule", gpu_schedule]
     return args
 
 
-def render_once(binary, case, image_path, spp=None, threads=None, tile_size=None, backend=None):
+def render_once(binary, case, image_path, spp=None, threads=None, tile_size=None, backend=None,
+                gpu_block=None, gpu_schedule=None):
     """Run the renderer once. Returns (stats_dict, process_seconds).
     process_s is measured outside the process, so it includes start-up."""
     image_path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         stats_path = Path(tmp) / "stats.json"
-        cmd = [str(binary)] + case_args(case, spp, threads, tile_size, backend) + [
+        cmd = [str(binary)] + case_args(case, spp, threads, tile_size, backend, gpu_block, gpu_schedule) + [
             "--quiet", "--stats-json", str(stats_path), "-o", rel(image_path)]
         t0 = time.perf_counter()
         r = subprocess.run(cmd, cwd=REPO, capture_output=True, text=True)
@@ -433,7 +440,7 @@ def unique_stem(label, git):
 
 
 def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_size=None,
-             display=None, backend=None):
+             display=None, backend=None, gpu_block=None, gpu_schedule=None):
     name = case["name"]
     image_path = OUT_DIR / run_id / f"{name}.ppm"
     tty = sys.stdout.isatty()
@@ -448,13 +455,15 @@ def run_case(binary, case, run_id, repeats, warmup, namew=0, threads=None, tile_
     for i in range(warmup):
         progress(f"warmup {i + 1}/{warmup}")
         render_once(binary, case, image_path, threads=threads, tile_size=tile_size,
-                                       backend=backend)
+                                       backend=backend, gpu_block=gpu_block,
+                                       gpu_schedule=gpu_schedule)
 
     runs, hashes = [], []
     for i in range(repeats):
         progress(f"run {i + 1}/{repeats}")
         stats, process_s = render_once(binary, case, image_path, threads=threads, tile_size=tile_size,
-                                       backend=backend)
+                                       backend=backend, gpu_block=gpu_block,
+                                       gpu_schedule=gpu_schedule)
         t = stats["timings_s"]
         runs.append({"scene_load_s": t["scene_load"],
                      "bvh_build_s": t.get("bvh_build", 0.0), "render_s": t["render"],
@@ -636,7 +645,8 @@ def cmd_run(args):
     for case in cases:
         results[case["name"]] = run_case(binary, case, run_id, args.repeats, args.warmup, namew,
                                          threads=args.threads, tile_size=args.tile_size,
-                                         backend=args.backend)
+                                         backend=args.backend, gpu_block=args.gpu_block,
+                                         gpu_schedule=args.gpu_schedule)
     for name, c in results.items():
         if c["build_type"] != "Release":
             warn(f"{name}: build type is {c['build_type']!r}, not 'Release'; timings are not representative")
@@ -648,7 +658,8 @@ def cmd_run(args):
         "schema_version": 1, "label": args.label, "run_id": run_id,
         "settings": {"repeats": args.repeats, "warmup": args.warmup, "preset": args.preset,
                      "threads": args.threads, "tile_size": args.tile_size,
-                     "backend": args.backend, "binary": rel(binary), "built": not args.no_build,
+                     "backend": args.backend, "gpu_block": args.gpu_block,
+                     "gpu_schedule": args.gpu_schedule, "binary": rel(binary), "built": not args.no_build,
                      "suite_description": suite.get("description")},
         "environment": env, "cases": results}, indent=2) + "\n")
     print()
@@ -1297,6 +1308,10 @@ def main():
     r.add_argument("--tile-size", type=int, metavar="N", help="tile edge in pixels (default: renderer default, 16)")
     r.add_argument("--backend", choices=["cpu", "cuda"],
                    help="renderer backend (default: renderer default, cpu); cuda needs --preset cuda-release")
+    r.add_argument("--gpu-block", metavar="WxH|N",
+                   help="CUDA thread-block shape, e.g. 16x16 or 256 (default: renderer default, 8x16)")
+    r.add_argument("--gpu-schedule", choices=["blocks", "persistent"],
+                   help="CUDA work distribution (default: renderer default, blocks)")
     r.set_defaults(func=cmd_run)
 
     c = sub.add_parser("compare", help="compare two result files (--markdown for notes)")

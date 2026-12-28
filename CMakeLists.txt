@@ -68,6 +68,16 @@ if(PATHTRACER_CUDA)
     # at 1/64 rate here), and a stray 0.5 literal is easy to miss.
     target_compile_options(pathtracer_core PRIVATE
         $<$<COMPILE_LANGUAGE:CUDA>:-lineinfo -Xptxas=--warn-on-double-precision-use>)
+    # Register cap for the megakernel only (experiment 016). Empty = the
+    # compiler's choice (56 at the time). A lower cap raises occupancy but may
+    # spill registers to local memory; the stats JSON records the result
+    # (gpu.kernel_registers, kernel_local_bytes, kernel_warps_per_sm).
+    set(PATHTRACER_CUDA_MAXRREGCOUNT "" CACHE STRING
+        "Max registers per thread for the megakernel (-maxrregcount); empty = no cap")
+    if(PATHTRACER_CUDA_MAXRREGCOUNT)
+        set_source_files_properties(src/cuda/MegaKernel.cu PROPERTIES
+            COMPILE_OPTIONS "-maxrregcount=${PATHTRACER_CUDA_MAXRREGCOUNT}")
+    endif()
 endif()
 target_compile_definitions(pathtracer_core PRIVATE
     PATHTRACER_DEFAULT_SCENE="${CMAKE_CURRENT_SOURCE_DIR}/scenes/default.json"

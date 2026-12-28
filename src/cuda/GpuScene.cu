@@ -46,6 +46,56 @@ void copy_bytes(std::vector<Gpu>& out, std::span<const Cpu> in) {
     }
 }
 
+// The CPU BVH (32-byte nodes, children of node i at left and left + 1) as
+// 64-byte nodes that hold both children's bounds. Interior nodes keep their
+// relative order, so the root stays node 0.
+void convert_bvh(const Bvh& bvh, GpuSceneHost& host) {
+    const std::span<const BvhNode> nodes = bvh.nodes();
+    if (nodes.empty()) {
+        return;
+    }
+    if (bvh.primitives().size() > gpu_bvh_max_leaf_first + 1) {
+        throw std::invalid_argument("BVH has more primitive references than the GPU format "
+                                    "can address (2^24)");
+    }
+    // GPU node index of every interior CPU node.
+    std::vector<std::uint32_t> gpu_index(nodes.size(), 0);
+    std::uint32_t interior = 0;
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        if (!nodes[i].is_leaf()) {
+            gpu_index[i] = interior++;
+        }
+    }
+    const auto ref = [&](std::uint32_t cpu_index) {
+        const BvhNode& node = nodes[cpu_index];
+        if (!node.is_leaf()) {
+            return gpu_index[cpu_index];
+        }
+        if (node.count > gpu_bvh_max_leaf_count) {
+            throw std::invalid_argument("BVH leaf with " + std::to_string(node.count)
+                                        + " primitives; the GPU format allows "
+                                        + std::to_string(gpu_bvh_max_leaf_count));
+        }
+        return gpu_bvh_leaf_ref(node.first_or_left, node.count);
+    };
+
+    host.bvh_root = ref(0);
+    host.bvh_nodes.reserve(interior);
+    for (const BvhNode& node : nodes) {
+        if (node.is_leaf()) {
+            continue;
+        }
+        const BvhNode& left = nodes[node.first_or_left];
+        const BvhNode& right = nodes[node.first_or_left + 1];
+        host.bvh_nodes.push_back(GpuBvhNode{
+            .left_xy = make_float4(left.min[0], left.max[0], left.min[1], left.max[1]),
+            .right_xy = make_float4(right.min[0], right.max[0], right.min[1], right.max[1]),
+            .z = make_float4(left.min[2], left.max[2], right.min[2], right.max[2]),
+            .children = make_uint4(ref(node.first_or_left), ref(node.first_or_left + 1), 0, 0),
+        });
+    }
+}
+
 }  // namespace
 
 GpuSceneHost convert_scene(const Scene& scene) {
@@ -89,7 +139,7 @@ GpuSceneHost convert_scene(const Scene& scene) {
     }
 
     if (scene.has_bvh()) {
-        copy_bytes(host.bvh_nodes, scene.bvh().nodes());
+        convert_bvh(scene.bvh(), host);
         copy_bytes(host.bvh_primitives, scene.bvh().primitives());
     }
 
@@ -113,6 +163,7 @@ GpuSceneDevice upload_scene(const GpuSceneHost& host) {
         .triangle_info = upload<GpuTriangleInfo>(host.triangle_info),
         .bvh_nodes = upload<GpuBvhNode>(host.bvh_nodes),
         .bvh_primitives = upload<GpuPrimitiveRef>(host.bvh_primitives),
+        .bvh_root = host.bvh_root,
     };
 }
 
@@ -129,6 +180,7 @@ GpuSceneView GpuSceneDevice::view() const {
         .triangle_count = static_cast<std::uint32_t>(triangles.count()),
         .bvh_nodes = bvh_nodes.get(),
         .bvh_node_count = static_cast<std::uint32_t>(bvh_nodes.count()),
+        .bvh_root = bvh_root,
         .bvh_primitives = bvh_primitives.get(),
         .bvh_primitive_count = static_cast<std::uint32_t>(bvh_primitives.count()),
     };

@@ -96,6 +96,13 @@ struct GpuTimings {
     std::size_t scene_bytes{0};
     int launches{0};
     int samples_per_launch{0};
+    // Megakernel resources, from the CUDA runtime: they depend on the build
+    // (PATHTRACER_CUDA_MAXRREGCOUNT) and the block shape, not on the scene.
+    int kernel_registers{0};          // per thread
+    std::size_t kernel_local_bytes{0};  // per thread: stack frame + spills
+    int kernel_blocks_per_sm{0};      // resident blocks per SM at this block shape
+    int kernel_warps_per_sm{0};       // = theoretical occupancy x 48 on sm_86
+    int kernel_grid_blocks{0};        // blocks per launch
 };
 
 // Memory use of a run. Allocation counts cover operator new only (std::vector,

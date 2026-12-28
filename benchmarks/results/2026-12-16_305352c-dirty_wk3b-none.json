@@ -1,0 +1,1896 @@
+{
+  "schema_version": 1,
+  "label": "wk3b-none",
+  "run_id": "2026-12-16_305352c-dirty_wk3b-none",
+  "settings": {
+    "repeats": 5,
+    "warmup": 1,
+    "preset": "release",
+    "threads": null,
+    "tile_size": null,
+    "backend": "cuda",
+    "gpu_block": null,
+    "binary": "build/cuda-release/pathtracer",
+    "built": false,
+    "suite_description": "Fixed benchmark workloads. Never change an existing case: add a new case with a new name instead."
+  },
+  "environment": {
+    "date": "2026-12-16T09:59:10+01:00",
+    "git_commit": "305352cff69a0968f36cfb6e4450fcd35784fd76",
+    "git_commit_short": "305352c",
+    "git_branch": "feature/megakernel-optimization",
+    "git_dirty": true,
+    "host": "maxim",
+    "os": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "cpu_model": "AMD Ryzen 7 5800X 8-Core Processor",
+    "gpu_model": "NVIDIA GeForce RTX 3070, driver 595.112.07",
+    "logical_cpus": 16,
+    "perf_cores": null,
+    "efficiency_cores": null,
+    "power_source": null,
+    "python": "3.13.5",
+    "cmake": {
+      "CMAKE_BUILD_TYPE": "Release",
+      "CMAKE_CXX_COMPILER": "/usr/bin/c++",
+      "CMAKE_CXX_FLAGS": "",
+      "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG",
+      "PATHTRACER_CUDA": "ON"
+    }
+  },
+  "cases": {
+    "spheres-1080p": {
+      "definition": {
+        "name": "spheres-1080p",
+        "scene": "scenes/default.json",
+        "width": 1920,
+        "height": 1080,
+        "spp": 64,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "3bcca6578f869920fe5edd9fc1e47946666f17a5e2aad1668b409617598fd20a",
+      "backend": "cuda",
+      "threads": 16,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.000132529,
+          "bvh_build_s": 1.6882e-05,
+          "render_s": 0.127473677,
+          "render_cpu_s": 0.127531,
+          "output_s": 0.175811856,
+          "total_s": 0.424278387,
+          "process_s": 0.5089327609998691,
+          "mrays_per_s": 2055.1242591048817,
+          "cpu_busy": 0.06252810531228341,
+          "rays": 261974246,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/spheres-1080p.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000132529,
+              "bvh_build": 1.6882e-05,
+              "render": 0.127473677,
+              "render_cpu": 0.127531,
+              "output": 0.175811856,
+              "total": 0.424278387
+            },
+            "counters": {
+              "rays": 261974246,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.1208366,
+              "convert_s": 1.793e-06,
+              "upload_s": 0.000109045,
+              "kernel_s": 0.08197212982177735,
+              "download_s": 0.017271012,
+              "scene_bytes": 2424,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 267677696,
+              "load_allocations": 383,
+              "load_allocated_bytes": 37586,
+              "render_allocations": 11,
+              "render_allocated_bytes": 82946464
+            },
+            "derived": {
+              "mrays_per_s": 2055.1242591048817,
+              "msamples_per_s": 1041.0808185912767,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06252810531228341
+            }
+          },
+          "gpu_init_s": 0.1208366,
+          "gpu_convert_s": 1.793e-06,
+          "gpu_upload_s": 0.000109045,
+          "gpu_kernel_s": 0.08197212982177735,
+          "gpu_download_s": 0.017271012
+        },
+        {
+          "scene_load_s": 0.000111349,
+          "bvh_build_s": 1.1922e-05,
+          "render_s": 0.126287418,
+          "render_cpu_s": 0.12632200000000002,
+          "output_s": 0.17387103,
+          "total_s": 0.416697535,
+          "process_s": 0.4985938990002978,
+          "mrays_per_s": 2074.4287130805064,
+          "cpu_busy": 0.06251711472951328,
+          "rays": 261974246,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/spheres-1080p.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000111349,
+              "bvh_build": 1.1922e-05,
+              "render": 0.126287418,
+              "render_cpu": 0.12632200000000002,
+              "output": 0.17387103,
+              "total": 0.416697535
+            },
+            "counters": {
+              "rays": 261974246,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.116408362,
+              "convert_s": 1.613e-06,
+              "upload_s": 0.000109566,
+              "kernel_s": 0.08115602874755859,
+              "download_s": 0.017081807,
+              "scene_bytes": 2424,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 267730944,
+              "load_allocations": 383,
+              "load_allocated_bytes": 37586,
+              "render_allocations": 11,
+              "render_allocated_bytes": 82946464
+            },
+            "derived": {
+              "mrays_per_s": 2074.4287130805064,
+              "msamples_per_s": 1050.8600310444228,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251711472951328
+            }
+          },
+          "gpu_init_s": 0.116408362,
+          "gpu_convert_s": 1.613e-06,
+          "gpu_upload_s": 0.000109566,
+          "gpu_kernel_s": 0.08115602874755859,
+          "gpu_download_s": 0.017081807
+        },
+        {
+          "scene_load_s": 0.000128031,
+          "bvh_build_s": 1.1822e-05,
+          "render_s": 0.126666239,
+          "render_cpu_s": 0.126689,
+          "output_s": 0.170135832,
+          "total_s": 0.410336897,
+          "process_s": 0.4866849380000531,
+          "mrays_per_s": 2068.224714558707,
+          "cpu_busy": 0.06251123079449765,
+          "rays": 261974246,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/spheres-1080p.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000128031,
+              "bvh_build": 1.1822e-05,
+              "render": 0.126666239,
+              "render_cpu": 0.126689,
+              "output": 0.170135832,
+              "total": 0.410336897
+            },
+            "counters": {
+              "rays": 261974246,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.113388509,
+              "convert_s": 1.663e-06,
+              "upload_s": 0.000108444,
+              "kernel_s": 0.08122793579101563,
+              "download_s": 0.017570825,
+              "scene_bytes": 2424,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 267792384,
+              "load_allocations": 383,
+              "load_allocated_bytes": 37586,
+              "render_allocations": 11,
+              "render_allocated_bytes": 82946464
+            },
+            "derived": {
+              "mrays_per_s": 2068.224714558707,
+              "msamples_per_s": 1047.7172216347244,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251123079449765
+            }
+          },
+          "gpu_init_s": 0.113388509,
+          "gpu_convert_s": 1.663e-06,
+          "gpu_upload_s": 0.000108444,
+          "gpu_kernel_s": 0.08122793579101563,
+          "gpu_download_s": 0.017570825
+        },
+        {
+          "scene_load_s": 0.00012271,
+          "bvh_build_s": 1.3745e-05,
+          "render_s": 0.126354574,
+          "render_cpu_s": 0.126417,
+          "output_s": 0.165826408,
+          "total_s": 0.411601361,
+          "process_s": 0.48906583999996656,
+          "mrays_per_s": 2073.326178124743,
+          "cpu_busy": 0.06253087838355578,
+          "rays": 261974246,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/spheres-1080p.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.00012271,
+              "bvh_build": 1.3745e-05,
+              "render": 0.126354574,
+              "render_cpu": 0.126417,
+              "output": 0.165826408,
+              "total": 0.411601361
+            },
+            "counters": {
+              "rays": 261974246,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.119276639,
+              "convert_s": 1.633e-06,
+              "upload_s": 0.000110958,
+              "kernel_s": 0.08122550201416015,
+              "download_s": 0.017052181,
+              "scene_bytes": 2424,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 267763712,
+              "load_allocations": 383,
+              "load_allocated_bytes": 37586,
+              "render_allocations": 11,
+              "render_allocated_bytes": 82946464
+            },
+            "derived": {
+              "mrays_per_s": 2073.326178124743,
+              "msamples_per_s": 1050.3015110477916,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06253087838355578
+            }
+          },
+          "gpu_init_s": 0.119276639,
+          "gpu_convert_s": 1.633e-06,
+          "gpu_upload_s": 0.000110958,
+          "gpu_kernel_s": 0.08122550201416015,
+          "gpu_download_s": 0.017052181
+        },
+        {
+          "scene_load_s": 0.000115527,
+          "bvh_build_s": 1.2213e-05,
+          "render_s": 0.126852259,
+          "render_cpu_s": 0.126907,
+          "output_s": 0.166338789,
+          "total_s": 0.410917906,
+          "process_s": 0.49658809699985795,
+          "mrays_per_s": 2065.191807108457,
+          "cpu_busy": 0.06252697084409037,
+          "rays": 261974246,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/default.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/spheres-1080p.ppm"
+            },
+            "scene": {
+              "objects": 21,
+              "primitives": 24
+            },
+            "bvh": {
+              "nodes": 41,
+              "leaves": 21,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 1504
+            },
+            "timings_s": {
+              "scene_load": 0.000115527,
+              "bvh_build": 1.2213e-05,
+              "render": 0.126852259,
+              "render_cpu": 0.126907,
+              "output": 0.166338789,
+              "total": 0.410917906
+            },
+            "counters": {
+              "rays": 261974246,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.117592105,
+              "convert_s": 1.583e-06,
+              "upload_s": 0.00010115,
+              "kernel_s": 0.08112230682373046,
+              "download_s": 0.017170914,
+              "scene_bytes": 2424,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 267694080,
+              "load_allocations": 383,
+              "load_allocated_bytes": 37586,
+              "render_allocations": 11,
+              "render_allocated_bytes": 82946464
+            },
+            "derived": {
+              "mrays_per_s": 2065.191807108457,
+              "msamples_per_s": 1046.180817323876,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06252697084409037
+            }
+          },
+          "gpu_init_s": 0.117592105,
+          "gpu_convert_s": 1.583e-06,
+          "gpu_upload_s": 0.00010115,
+          "gpu_kernel_s": 0.08112230682373046,
+          "gpu_download_s": 0.017170914
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.00012271,
+          "min": 0.000111349,
+          "max": 0.000132529,
+          "mean": 0.0001220292,
+          "stdev": 8.704541469830561e-06,
+          "cv": 0.07133162775655795
+        },
+        "bvh_build_s": {
+          "median": 1.2213e-05,
+          "min": 1.1822e-05,
+          "max": 1.6882e-05,
+          "mean": 1.33168e-05,
+          "stdev": 2.138473450852266e-06,
+          "cv": 0.16058463375978207
+        },
+        "render_s": {
+          "median": 0.126666239,
+          "min": 0.126287418,
+          "max": 0.127473677,
+          "mean": 0.12672683340000002,
+          "stdev": 0.0004766659154883007,
+          "cv": 0.0037613653138775633
+        },
+        "render_cpu_s": {
+          "median": 0.126689,
+          "min": 0.12632200000000002,
+          "max": 0.127531,
+          "mean": 0.1267732,
+          "stdev": 0.00048210807916897376,
+          "cv": 0.0038029179603336805
+        },
+        "output_s": {
+          "median": 0.170135832,
+          "min": 0.165826408,
+          "max": 0.175811856,
+          "mean": 0.170396783,
+          "stdev": 0.004438951063635416,
+          "cv": 0.02605067411181945
+        },
+        "total_s": {
+          "median": 0.411601361,
+          "min": 0.410336897,
+          "max": 0.424278387,
+          "mean": 0.41476641719999996,
+          "stdev": 0.005887615260898945,
+          "cv": 0.014195014390617704
+        },
+        "process_s": {
+          "median": 0.49658809699985795,
+          "min": 0.4866849380000531,
+          "max": 0.5089327609998691,
+          "mean": 0.4959731070000089,
+          "stdev": 0.00879175488719969,
+          "cv": 0.01772627338683412
+        },
+        "mrays_per_s": {
+          "median": 2068.224714558707,
+          "min": 2055.1242591048817,
+          "max": 2074.4287130805064,
+          "mean": 2067.259134395459,
+          "stdev": 7.756823828333896,
+          "cv": 0.0037522261719754213
+        },
+        "cpu_busy": {
+          "median": 0.06252697084409037,
+          "min": 0.06251123079449765,
+          "max": 0.06253087838355578,
+          "mean": 0.06252286001278809,
+          "stdev": 8.320958005453341e-06,
+          "cv": 0.00013308665028681377
+        },
+        "gpu_init_s": {
+          "median": 0.117592105,
+          "min": 0.113388509,
+          "max": 0.1208366,
+          "mean": 0.117500443,
+          "stdev": 0.002845780201114715,
+          "cv": 0.024219314654964453
+        },
+        "gpu_convert_s": {
+          "median": 1.633e-06,
+          "min": 1.583e-06,
+          "max": 1.793e-06,
+          "mean": 1.657e-06,
+          "stdev": 8.142481194328914e-08,
+          "cv": 0.049139898577724286
+        },
+        "gpu_upload_s": {
+          "median": 0.000109045,
+          "min": 0.00010115,
+          "max": 0.000110958,
+          "mean": 0.00010783260000000001,
+          "stdev": 3.849469677760819e-06,
+          "cv": 0.03569857054138376
+        },
+        "gpu_kernel_s": {
+          "median": 0.08122550201416015,
+          "min": 0.08112230682373046,
+          "max": 0.08197212982177735,
+          "mean": 0.08134078063964843,
+          "stdev": 0.00035584019622746755,
+          "cv": 0.0043746838108659385
+        },
+        "gpu_download_s": {
+          "median": 0.017170914,
+          "min": 0.017052181,
+          "max": 0.017570825,
+          "mean": 0.0172293478,
+          "stdev": 0.0002091132799171307,
+          "cv": 0.01213703979654591
+        }
+      },
+      "rays": 261974246,
+      "aabb_tests_per_ray": 0.0,
+      "primitive_tests_per_ray": 0.0,
+      "image": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/spheres-1080p.ppm",
+      "image_sha256": "48bc9ef0632e046680c5059391c08e2951914bd46f6e548d73159afd94892daa",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "GNU 12.4.0",
+      "correctness": {
+        "reference_sha256": "79787e86db54e1df07613952cb861e1b993a08d4b7d6f68806d974ae6f8fdba5",
+        "rmse": 0.011074105452207779,
+        "rmse_lowfreq": 0.002784994190543853,
+        "max_abs_diff": 0.31764705882352945,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 267694080,
+        "load_allocations": 383,
+        "load_allocated_bytes": 37586,
+        "render_allocations": 11,
+        "render_allocated_bytes": 82946464
+      }
+    },
+    "light-1080p": {
+      "definition": {
+        "name": "light-1080p",
+        "scene": "scenes/light.json",
+        "width": 1920,
+        "height": 1080,
+        "spp": 32,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "d05a90aa58919062ecb81bb286512f54ea6af1c690c2446f05208827875111a0",
+      "backend": "cuda",
+      "threads": 16,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.000120106,
+          "bvh_build_s": 8.486e-06,
+          "render_s": 0.157762366,
+          "render_cpu_s": 0.15779700000000002,
+          "output_s": 0.171104367,
+          "total_s": 0.448268365,
+          "process_s": 0.5427521589999742,
+          "mrays_per_s": 3700.8089622590983,
+          "cpu_busy": 0.06251372079447644,
+          "rays": 583848378,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/light-1080p.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000120106,
+              "bvh_build": 8.486e-06,
+              "render": 0.157762366,
+              "render_cpu": 0.15779700000000002,
+              "output": 0.171104367,
+              "total": 0.448268365
+            },
+            "counters": {
+              "rays": 583848378,
+              "samples": 66355200,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.119260606,
+              "convert_s": 1.793e-06,
+              "upload_s": 9.9928e-05,
+              "kernel_s": 0.10935798645019532,
+              "download_s": 0.017175462,
+              "scene_bytes": 1248,
+              "launches": 2,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 952180736,
+              "load_allocations": 266,
+              "load_allocated_bytes": 29589,
+              "render_allocations": 9,
+              "render_allocated_bytes": 82945272
+            },
+            "derived": {
+              "mrays_per_s": 3700.8089622590983,
+              "msamples_per_s": 420.602211303043,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251372079447644
+            }
+          },
+          "gpu_init_s": 0.119260606,
+          "gpu_convert_s": 1.793e-06,
+          "gpu_upload_s": 9.9928e-05,
+          "gpu_kernel_s": 0.10935798645019532,
+          "gpu_download_s": 0.017175462
+        },
+        {
+          "scene_load_s": 0.000107061,
+          "bvh_build_s": 7.624e-06,
+          "render_s": 0.153870355,
+          "render_cpu_s": 0.15390700000000002,
+          "output_s": 0.167571662,
+          "total_s": 0.439911097,
+          "process_s": 0.5274246299995866,
+          "mrays_per_s": 3794.4175666586334,
+          "cpu_busy": 0.06251488468977667,
+          "rays": 583848378,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/light-1080p.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000107061,
+              "bvh_build": 7.624e-06,
+              "render": 0.153870355,
+              "render_cpu": 0.15390700000000002,
+              "output": 0.167571662,
+              "total": 0.439911097
+            },
+            "counters": {
+              "rays": 583848378,
+              "samples": 66355200,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.118348773,
+              "convert_s": 1.402e-06,
+              "upload_s": 0.00010622,
+              "kernel_s": 0.10839244842529297,
+              "download_s": 0.017229123,
+              "scene_bytes": 1248,
+              "launches": 2,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 952180736,
+              "load_allocations": 266,
+              "load_allocated_bytes": 29589,
+              "render_allocations": 9,
+              "render_allocated_bytes": 82945272
+            },
+            "derived": {
+              "mrays_per_s": 3794.4175666586334,
+              "msamples_per_s": 431.24096256228177,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251488468977667
+            }
+          },
+          "gpu_init_s": 0.118348773,
+          "gpu_convert_s": 1.402e-06,
+          "gpu_upload_s": 0.00010622,
+          "gpu_kernel_s": 0.10839244842529297,
+          "gpu_download_s": 0.017229123
+        },
+        {
+          "scene_load_s": 8.9869e-05,
+          "bvh_build_s": 8.536e-06,
+          "render_s": 0.153662254,
+          "render_cpu_s": 0.15371700000000002,
+          "output_s": 0.166894188,
+          "total_s": 0.440363955,
+          "process_s": 0.528905427999689,
+          "mrays_per_s": 3799.556252767189,
+          "cpu_busy": 0.06252226717955081,
+          "rays": 583848378,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/light-1080p.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 8.9869e-05,
+              "bvh_build": 8.536e-06,
+              "render": 0.153662254,
+              "render_cpu": 0.15371700000000002,
+              "output": 0.166894188,
+              "total": 0.440363955
+            },
+            "counters": {
+              "rays": 583848378,
+              "samples": 66355200,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.119701994,
+              "convert_s": 1.323e-06,
+              "upload_s": 0.000104116,
+              "kernel_s": 0.10819686126708984,
+              "download_s": 0.016630969,
+              "scene_bytes": 1248,
+              "launches": 2,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 952180736,
+              "load_allocations": 266,
+              "load_allocated_bytes": 29589,
+              "render_allocations": 9,
+              "render_allocated_bytes": 82945272
+            },
+            "derived": {
+              "mrays_per_s": 3799.556252767189,
+              "msamples_per_s": 431.82498155988264,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06252226717955081
+            }
+          },
+          "gpu_init_s": 0.119701994,
+          "gpu_convert_s": 1.323e-06,
+          "gpu_upload_s": 0.000104116,
+          "gpu_kernel_s": 0.10819686126708984,
+          "gpu_download_s": 0.016630969
+        },
+        {
+          "scene_load_s": 0.000109616,
+          "bvh_build_s": 7.895e-06,
+          "render_s": 0.1538203,
+          "render_cpu_s": 0.153847,
+          "output_s": 0.166253084,
+          "total_s": 0.437793586,
+          "process_s": 0.5226034199999958,
+          "mrays_per_s": 3795.6523163717666,
+          "cpu_busy": 0.06251084869812373,
+          "rays": 583848378,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/light-1080p.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000109616,
+              "bvh_build": 7.895e-06,
+              "render": 0.1538203,
+              "render_cpu": 0.153847,
+              "output": 0.166253084,
+              "total": 0.437793586
+            },
+            "counters": {
+              "rays": 583848378,
+              "samples": 66355200,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.117590959,
+              "convert_s": 1.192e-06,
+              "upload_s": 9.8475e-05,
+              "kernel_s": 0.10838835144042969,
+              "download_s": 0.017348106,
+              "scene_bytes": 1248,
+              "launches": 2,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 952180736,
+              "load_allocations": 266,
+              "load_allocated_bytes": 29589,
+              "render_allocations": 9,
+              "render_allocated_bytes": 82945272
+            },
+            "derived": {
+              "mrays_per_s": 3795.6523163717666,
+              "msamples_per_s": 431.3812936263939,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251084869812373
+            }
+          },
+          "gpu_init_s": 0.117590959,
+          "gpu_convert_s": 1.192e-06,
+          "gpu_upload_s": 9.8475e-05,
+          "gpu_kernel_s": 0.10838835144042969,
+          "gpu_download_s": 0.017348106
+        },
+        {
+          "scene_load_s": 0.000114415,
+          "bvh_build_s": 9.367e-06,
+          "render_s": 0.153310352,
+          "render_cpu_s": 0.15335199999999996,
+          "output_s": 0.16844994,
+          "total_s": 0.435767028,
+          "process_s": 0.5122793850000562,
+          "mrays_per_s": 3808.277591065735,
+          "cpu_busy": 0.06251697863168429,
+          "rays": 583848378,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/light.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 32,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/light-1080p.ppm"
+            },
+            "scene": {
+              "objects": 12,
+              "primitives": 12
+            },
+            "bvh": {
+              "nodes": 21,
+              "leaves": 11,
+              "max_depth": 7,
+              "max_leaf_size": 4,
+              "memory_bytes": 768
+            },
+            "timings_s": {
+              "scene_load": 0.000114415,
+              "bvh_build": 9.367e-06,
+              "render": 0.153310352,
+              "render_cpu": 0.15335199999999996,
+              "output": 0.16844994,
+              "total": 0.435767028
+            },
+            "counters": {
+              "rays": 583848378,
+              "samples": 66355200,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.113874538,
+              "convert_s": 1.403e-06,
+              "upload_s": 0.000101721,
+              "kernel_s": 0.10841395568847656,
+              "download_s": 0.016851463,
+              "scene_bytes": 1248,
+              "launches": 2,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 952180736,
+              "load_allocations": 266,
+              "load_allocated_bytes": 29589,
+              "render_allocations": 9,
+              "render_allocated_bytes": 82945272
+            },
+            "derived": {
+              "mrays_per_s": 3808.277591065735,
+              "msamples_per_s": 432.8161740832739,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251697863168429
+            }
+          },
+          "gpu_init_s": 0.113874538,
+          "gpu_convert_s": 1.403e-06,
+          "gpu_upload_s": 0.000101721,
+          "gpu_kernel_s": 0.10841395568847656,
+          "gpu_download_s": 0.016851463
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.000109616,
+          "min": 8.9869e-05,
+          "max": 0.000120106,
+          "mean": 0.0001082134,
+          "stdev": 1.1398531716848446e-05,
+          "cv": 0.10533382849858193
+        },
+        "bvh_build_s": {
+          "median": 8.486e-06,
+          "min": 7.624e-06,
+          "max": 9.367e-06,
+          "mean": 8.3816e-06,
+          "stdev": 6.738859695823916e-07,
+          "cv": 0.08040063586694565
+        },
+        "render_s": {
+          "median": 0.1538203,
+          "min": 0.153310352,
+          "max": 0.157762366,
+          "mean": 0.15448512539999998,
+          "stdev": 0.0018450915485264626,
+          "cv": 0.011943489988107701
+        },
+        "render_cpu_s": {
+          "median": 0.153847,
+          "min": 0.15335199999999996,
+          "max": 0.15779700000000002,
+          "mean": 0.15452400000000002,
+          "stdev": 0.0018423069776777267,
+          "cv": 0.01192246497422877
+        },
+        "output_s": {
+          "median": 0.167571662,
+          "min": 0.166253084,
+          "max": 0.171104367,
+          "mean": 0.1680546482,
+          "stdev": 0.001889617519375075,
+          "cv": 0.011244065782258292
+        },
+        "total_s": {
+          "median": 0.439911097,
+          "min": 0.435767028,
+          "max": 0.448268365,
+          "mean": 0.4404208062,
+          "stdev": 0.004754133784430314,
+          "cv": 0.010794525865954228
+        },
+        "process_s": {
+          "median": 0.5274246299995866,
+          "min": 0.5122793850000562,
+          "max": 0.5427521589999742,
+          "mean": 0.5267930043998603,
+          "stdev": 0.011042572904894458,
+          "cv": 0.020961882205468
+        },
+        "mrays_per_s": {
+          "median": 3795.6523163717666,
+          "min": 3700.8089622590983,
+          "max": 3808.277591065735,
+          "mean": 3779.7425378244843,
+          "stdev": 44.457337525865626,
+          "cv": 0.01176200153343091
+        },
+        "cpu_busy": {
+          "median": 0.06251488468977667,
+          "min": 0.06251084869812373,
+          "max": 0.06252226717955081,
+          "mean": 0.06251573999872238,
+          "stdev": 4.268250868538721e-06,
+          "cv": 6.827481956745533e-05
+        },
+        "gpu_init_s": {
+          "median": 0.118348773,
+          "min": 0.113874538,
+          "max": 0.119701994,
+          "mean": 0.117755374,
+          "stdev": 0.002318140177089495,
+          "cv": 0.019686066956820972
+        },
+        "gpu_convert_s": {
+          "median": 1.402e-06,
+          "min": 1.192e-06,
+          "max": 1.793e-06,
+          "mean": 1.4226000000000002e-06,
+          "stdev": 2.2422154223000075e-07,
+          "cv": 0.15761390568677122
+        },
+        "gpu_upload_s": {
+          "median": 0.000101721,
+          "min": 9.8475e-05,
+          "max": 0.00010622,
+          "mean": 0.000102092,
+          "stdev": 3.1241073124974452e-06,
+          "cv": 0.03060090224990641
+        },
+        "gpu_kernel_s": {
+          "median": 0.10839244842529297,
+          "min": 0.10819686126708984,
+          "max": 0.10935798645019532,
+          "mean": 0.10854992065429687,
+          "stdev": 0.0004601656894814154,
+          "cv": 0.004239207976456499
+        },
+        "gpu_download_s": {
+          "median": 0.017175462,
+          "min": 0.016630969,
+          "max": 0.017348106,
+          "mean": 0.0170470246,
+          "stdev": 0.0002965015194367472,
+          "cv": 0.017393153725885235
+        }
+      },
+      "rays": 583848378,
+      "aabb_tests_per_ray": 0.0,
+      "primitive_tests_per_ray": 0.0,
+      "image": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/light-1080p.ppm",
+      "image_sha256": "1e040e6ea4c1dd02acb707d7a6e746771ac06a4b822708d5a62ff9c1973dce29",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "GNU 12.4.0",
+      "correctness": {
+        "reference_sha256": "1246b59de18875924ad5e1b4c38c38a57d26fd4d42eeab41511814854991a7ab",
+        "rmse": 0.1821675627310036,
+        "rmse_lowfreq": 0.08737857325877137,
+        "max_abs_diff": 1.0,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 952180736,
+        "load_allocations": 266,
+        "load_allocated_bytes": 29589,
+        "render_allocations": 9,
+        "render_allocated_bytes": 82945272
+      }
+    },
+    "bunny-1080p": {
+      "definition": {
+        "name": "bunny-1080p",
+        "scene": "scenes/bench_bunny.json",
+        "width": 1920,
+        "height": 1080,
+        "spp": 64,
+        "max_bounces": 8,
+        "seed": 42
+      },
+      "workload_hash": "f472fb193292c98b9f051d83b5119147b4d99f1ed98f5bbceeae8ada5c76c5c8",
+      "backend": "cuda",
+      "threads": 16,
+      "tile_size": 16,
+      "runs": [
+        {
+          "scene_load_s": 0.107663498,
+          "bvh_build_s": 0.061679736,
+          "render_s": 0.623909892,
+          "render_cpu_s": 0.6240619999999999,
+          "output_s": 0.178345543,
+          "total_s": 1.081838927,
+          "process_s": 1.1721254449998924,
+          "mrays_per_s": 449.4101161005474,
+          "cpu_busy": 0.06251523737661782,
+          "rays": 280391417,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/bunny-1080p.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.107663498,
+              "bvh_build": 0.061679736,
+              "render": 0.623909892,
+              "render_cpu": 0.6240619999999999,
+              "output": 0.178345543,
+              "total": 1.081838927
+            },
+            "counters": {
+              "rays": 280391417,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.1102303,
+              "convert_s": 0.015263049,
+              "upload_s": 0.003415225,
+              "kernel_s": 0.5597559814453125,
+              "download_s": 0.016896538,
+              "scene_bytes": 31524440,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 955957248,
+              "load_allocations": 162,
+              "load_allocated_bytes": 159401949,
+              "render_allocations": 11,
+              "render_allocated_bytes": 114468480
+            },
+            "derived": {
+              "mrays_per_s": 449.4101161005474,
+              "msamples_per_s": 212.70763887808337,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251523737661782
+            }
+          },
+          "gpu_init_s": 0.1102303,
+          "gpu_convert_s": 0.015263049,
+          "gpu_upload_s": 0.003415225,
+          "gpu_kernel_s": 0.5597559814453125,
+          "gpu_download_s": 0.016896538
+        },
+        {
+          "scene_load_s": 0.10564134,
+          "bvh_build_s": 0.059828568,
+          "render_s": 0.623839948,
+          "render_cpu_s": 0.623988,
+          "output_s": 0.177196473,
+          "total_s": 1.077287902,
+          "process_s": 1.21068031599998,
+          "mrays_per_s": 449.46050328921865,
+          "cpu_busy": 0.06251483273078241,
+          "rays": 280391417,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/bunny-1080p.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.10564134,
+              "bvh_build": 0.059828568,
+              "render": 0.623839948,
+              "render_cpu": 0.623988,
+              "output": 0.177196473,
+              "total": 1.077287902
+            },
+            "counters": {
+              "rays": 280391417,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.110772187,
+              "convert_s": 0.015245917,
+              "upload_s": 0.00343394,
+              "kernel_s": 0.5597938842773438,
+              "download_s": 0.016635868,
+              "scene_bytes": 31524440,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 955957248,
+              "load_allocations": 162,
+              "load_allocated_bytes": 159401949,
+              "render_allocations": 11,
+              "render_allocated_bytes": 114468480
+            },
+            "derived": {
+              "mrays_per_s": 449.46050328921865,
+              "msamples_per_s": 212.73148733976237,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251483273078241
+            }
+          },
+          "gpu_init_s": 0.110772187,
+          "gpu_convert_s": 0.015245917,
+          "gpu_upload_s": 0.00343394,
+          "gpu_kernel_s": 0.5597938842773438,
+          "gpu_download_s": 0.016635868
+        },
+        {
+          "scene_load_s": 0.106506685,
+          "bvh_build_s": 0.062989435,
+          "render_s": 0.624766103,
+          "render_cpu_s": 0.6249269999999999,
+          "output_s": 0.175963877,
+          "total_s": 1.083976008,
+          "process_s": 1.1850102319999678,
+          "mrays_per_s": 448.7942217953524,
+          "cpu_busy": 0.06251609572358632,
+          "rays": 280391417,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/bunny-1080p.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.106506685,
+              "bvh_build": 0.062989435,
+              "render": 0.624766103,
+              "render_cpu": 0.6249269999999999,
+              "output": 0.175963877,
+              "total": 1.083976008
+            },
+            "counters": {
+              "rays": 280391417,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.113740141,
+              "convert_s": 0.015558104,
+              "upload_s": 0.003419553,
+              "kernel_s": 0.5603553466796874,
+              "download_s": 0.016521633,
+              "scene_bytes": 31524440,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 955957248,
+              "load_allocations": 162,
+              "load_allocated_bytes": 159401949,
+              "render_allocations": 11,
+              "render_allocated_bytes": 114468480
+            },
+            "derived": {
+              "mrays_per_s": 448.7942217953524,
+              "msamples_per_s": 212.41613359423886,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251609572358632
+            }
+          },
+          "gpu_init_s": 0.113740141,
+          "gpu_convert_s": 0.015558104,
+          "gpu_upload_s": 0.003419553,
+          "gpu_kernel_s": 0.5603553466796874,
+          "gpu_download_s": 0.016521633
+        },
+        {
+          "scene_load_s": 0.10705292,
+          "bvh_build_s": 0.062100445,
+          "render_s": 0.623176333,
+          "render_cpu_s": 0.623311,
+          "output_s": 0.176753279,
+          "total_s": 1.082057488,
+          "process_s": 1.1837916570002562,
+          "mrays_per_s": 449.93912982892437,
+          "cpu_busy": 0.06251350610903254,
+          "rays": 280391417,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/bunny-1080p.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.10705292,
+              "bvh_build": 0.062100445,
+              "render": 0.623176333,
+              "render_cpu": 0.623311,
+              "output": 0.176753279,
+              "total": 1.082057488
+            },
+            "counters": {
+              "rays": 280391417,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.112960947,
+              "convert_s": 0.014928861,
+              "upload_s": 0.00342875,
+              "kernel_s": 0.5599608154296875,
+              "download_s": 0.016390747,
+              "scene_bytes": 31524440,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 955957248,
+              "load_allocations": 162,
+              "load_allocated_bytes": 159401949,
+              "render_allocations": 11,
+              "render_allocated_bytes": 114468480
+            },
+            "derived": {
+              "mrays_per_s": 449.93912982892437,
+              "msamples_per_s": 212.95802323096248,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251350610903254
+            }
+          },
+          "gpu_init_s": 0.112960947,
+          "gpu_convert_s": 0.014928861,
+          "gpu_upload_s": 0.00342875,
+          "gpu_kernel_s": 0.5599608154296875,
+          "gpu_download_s": 0.016390747
+        },
+        {
+          "scene_load_s": 0.106743689,
+          "bvh_build_s": 0.061746669,
+          "render_s": 0.624643074,
+          "render_cpu_s": 0.6248130000000001,
+          "output_s": 0.17536973,
+          "total_s": 1.081661819,
+          "process_s": 1.1842135729998517,
+          "mrays_per_s": 448.8826158024447,
+          "cpu_busy": 0.06251700230970623,
+          "rays": 280391417,
+          "stats": {
+            "schema_version": 3,
+            "backend": "cuda",
+            "build": {
+              "type": "Release",
+              "compiler": "GNU 12.4.0"
+            },
+            "config": {
+              "scene": "scenes/bench_bunny.json",
+              "width": 1920,
+              "height": 1080,
+              "samples_per_pixel": 64,
+              "max_bounces": 8,
+              "seed": 42,
+              "accel": "bvh",
+              "threads": 16,
+              "tile_size": 16,
+              "gpu_samples_per_launch": 16,
+              "gpu_block": "8x16",
+              "output": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/bunny-1080p.ppm"
+            },
+            "scene": {
+              "objects": 3,
+              "primitives": 288093
+            },
+            "bvh": {
+              "nodes": 336929,
+              "leaves": 168465,
+              "max_depth": 24,
+              "max_leaf_size": 4,
+              "memory_bytes": 13086472
+            },
+            "timings_s": {
+              "scene_load": 0.106743689,
+              "bvh_build": 0.061746669,
+              "render": 0.624643074,
+              "render_cpu": 0.6248130000000001,
+              "output": 0.17536973,
+              "total": 1.081661819
+            },
+            "counters": {
+              "rays": 280391417,
+              "samples": 132710400,
+              "aabb_tests": 0,
+              "primitive_tests": 0
+            },
+            "gpu": {
+              "device": "NVIDIA GeForce RTX 3070",
+              "init_s": 0.113149611,
+              "convert_s": 0.015493953,
+              "upload_s": 0.003421116,
+              "kernel_s": 0.560300048828125,
+              "download_s": 0.0167705,
+              "scene_bytes": 31524440,
+              "launches": 4,
+              "samples_per_launch": 16,
+              "kernel_registers": 56,
+              "kernel_local_bytes": 512,
+              "kernel_blocks_per_sm": 9,
+              "kernel_warps_per_sm": 36
+            },
+            "memory": {
+              "peak_resident_bytes": 955957248,
+              "load_allocations": 162,
+              "load_allocated_bytes": 159401949,
+              "render_allocations": 11,
+              "render_allocated_bytes": 114468480
+            },
+            "derived": {
+              "mrays_per_s": 448.8826158024447,
+              "msamples_per_s": 212.45797083791888,
+              "aabb_tests_per_ray": 0.0,
+              "primitive_tests_per_ray": 0.0,
+              "cpu_busy": 0.06251700230970623
+            }
+          },
+          "gpu_init_s": 0.113149611,
+          "gpu_convert_s": 0.015493953,
+          "gpu_upload_s": 0.003421116,
+          "gpu_kernel_s": 0.560300048828125,
+          "gpu_download_s": 0.0167705
+        }
+      ],
+      "summary": {
+        "scene_load_s": {
+          "median": 0.106743689,
+          "min": 0.10564134,
+          "max": 0.107663498,
+          "mean": 0.1067216264,
+          "stdev": 0.000743401444386744,
+          "cv": 0.006965799430383717
+        },
+        "bvh_build_s": {
+          "median": 0.061746669,
+          "min": 0.059828568,
+          "max": 0.062989435,
+          "mean": 0.0616689706,
+          "stdev": 0.0011535847449157335,
+          "cv": 0.018706080767881886
+        },
+        "render_s": {
+          "median": 0.623909892,
+          "min": 0.623176333,
+          "max": 0.624766103,
+          "mean": 0.62406707,
+          "stdev": 0.0006500248981466091,
+          "cv": 0.0010415946128139867
+        },
+        "render_cpu_s": {
+          "median": 0.6240619999999999,
+          "min": 0.623311,
+          "max": 0.6249269999999999,
+          "mean": 0.6242202,
+          "stdev": 0.0006626776742881989,
+          "cv": 0.0010616088269623427
+        },
+        "output_s": {
+          "median": 0.176753279,
+          "min": 0.17536973,
+          "max": 0.178345543,
+          "mean": 0.1767257804,
+          "stdev": 0.0011473129537453142,
+          "cv": 0.006492051986690868
+        },
+        "total_s": {
+          "median": 1.081838927,
+          "min": 1.077287902,
+          "max": 1.083976008,
+          "mean": 1.0813644288,
+          "stdev": 0.0024613175941229004,
+          "cv": 0.0022761222105800605
+        },
+        "process_s": {
+          "median": 1.1842135729998517,
+          "min": 1.1721254449998924,
+          "max": 1.21068031599998,
+          "mean": 1.1871642445999897,
+          "stdev": 0.014176491877330907,
+          "cv": 0.011941474772185056
+        },
+        "mrays_per_s": {
+          "median": 449.4101161005474,
+          "min": 448.7942217953524,
+          "max": 449.93912982892437,
+          "mean": 449.2973173632975,
+          "stdev": 0.4680702344834735,
+          "cv": 0.0010417828382113317
+        },
+        "cpu_busy": {
+          "median": 0.06251523737661782,
+          "min": 0.06251350610903254,
+          "max": 0.06251700230970623,
+          "mean": 0.06251533484994506,
+          "stdev": 1.3195897829666245e-06,
+          "cv": 2.1108257456094934e-05
+        },
+        "gpu_init_s": {
+          "median": 0.112960947,
+          "min": 0.1102303,
+          "max": 0.113740141,
+          "mean": 0.1121706372,
+          "stdev": 0.0015626014263769262,
+          "cv": 0.013930574572655865
+        },
+        "gpu_convert_s": {
+          "median": 0.015263049,
+          "min": 0.014928861,
+          "max": 0.015558104,
+          "mean": 0.015297976799999998,
+          "stdev": 0.00024811765301203367,
+          "cv": 0.016218984788369775
+        },
+        "gpu_upload_s": {
+          "median": 0.003421116,
+          "min": 0.003415225,
+          "max": 0.00343394,
+          "mean": 0.0034237167999999997,
+          "stdev": 7.517628928059628e-06,
+          "cv": 0.002195750807444012
+        },
+        "gpu_kernel_s": {
+          "median": 0.5599608154296875,
+          "min": 0.5597559814453125,
+          "max": 0.5603553466796874,
+          "mean": 0.5600332153320313,
+          "stdev": 0.00028033392914648616,
+          "cv": 0.0005005666118933363
+        },
+        "gpu_download_s": {
+          "median": 0.016635868,
+          "min": 0.016390747,
+          "max": 0.016896538,
+          "mean": 0.0166430572,
+          "stdev": 0.00019934275833774297,
+          "cv": 0.011977532489508178
+        }
+      },
+      "rays": 280391417,
+      "aabb_tests_per_ray": 0.0,
+      "primitive_tests_per_ray": 0.0,
+      "image": "benchmarks/out/2026-12-16_305352c-dirty_wk3b-none/bunny-1080p.ppm",
+      "image_sha256": "9605afe3e0458ed974a37e48961065e6f764f7e91e93df87f9b295bc2ad86348",
+      "deterministic": true,
+      "build_type": "Release",
+      "compiler": "GNU 12.4.0",
+      "correctness": {
+        "reference_sha256": "a1a9f7b38422593294a9a7ea526d7c3b72758ee953736818a552c3694cdc696e",
+        "rmse": 0.00630911473340345,
+        "rmse_lowfreq": 0.0015895171408313463,
+        "max_abs_diff": 0.2,
+        "identical": false
+      },
+      "memory": {
+        "peak_resident_bytes": 955957248,
+        "load_allocations": 162,
+        "load_allocated_bytes": 159401949,
+        "render_allocations": 11,
+        "render_allocated_bytes": 114468480
+      }
+    }
+  }
+}

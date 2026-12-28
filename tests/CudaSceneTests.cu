@@ -56,6 +56,55 @@ bool same_bytes(std::span<const A> a, std::span<const B> b) {
         && (a.empty() || std::memcmp(a.data(), b.data(), a.size_bytes()) == 0);
 }
 
+// Walks the CPU BVH and the GPU BVH together from their roots: every interior
+// CPU node must have a GPU node holding exactly its children's bounds and
+// references, and every leaf a reference with its primitive range. Also
+// checks that every GPU node is reached exactly once.
+void check_same_bvh(const Bvh& bvh, std::span<const GpuBvhNode> gpu, std::uint32_t gpu_root,
+                    const std::string& where) {
+    const std::span<const BvhNode> cpu = bvh.nodes();
+    std::vector<int> visits(gpu.size(), 0);
+    struct Pair {
+        std::uint32_t cpu_index;
+        std::uint32_t ref;
+    };
+    std::vector<Pair> todo{{0, gpu_root}};
+    while (!todo.empty()) {
+        const Pair pair = todo.back();
+        todo.pop_back();
+        const BvhNode& node = cpu[pair.cpu_index];
+        const std::string at = where + "CPU node " + std::to_string(pair.cpu_index) + ": ";
+        if (node.is_leaf()) {
+            check(gpu_bvh_is_leaf(pair.ref), at + "leaf has an interior reference");
+            check(gpu_bvh_leaf_first(pair.ref) == node.first_or_left
+                      && gpu_bvh_leaf_count(pair.ref) == node.count,
+                  at + "leaf primitive range");
+            continue;
+        }
+        check(!gpu_bvh_is_leaf(pair.ref) && pair.ref < gpu.size(), at + "interior reference");
+        ++visits[pair.ref];
+        const GpuBvhNode& g = gpu[pair.ref];
+        const BvhNode& left = cpu[node.first_or_left];
+        const BvhNode& right = cpu[node.first_or_left + 1];
+        // Bounds are copied, not converted: exact equality.
+        check(g.left_xy.x == left.min[0] && g.left_xy.y == left.max[0]
+                  && g.left_xy.z == left.min[1] && g.left_xy.w == left.max[1]
+                  && g.z.x == left.min[2] && g.z.y == left.max[2],
+              at + "left child bounds");
+        check(g.right_xy.x == right.min[0] && g.right_xy.y == right.max[0]
+                  && g.right_xy.z == right.min[1] && g.right_xy.w == right.max[1]
+                  && g.z.z == right.min[2] && g.z.w == right.max[2],
+              at + "right child bounds");
+        check(g.children.z == 0 && g.children.w == 0, at + "unused words");
+        todo.push_back({node.first_or_left, g.children.x});
+        todo.push_back({node.first_or_left + 1, g.children.y});
+    }
+    for (std::size_t i = 0; i < visits.size(); ++i) {
+        check(visits[i] == 1, where + "GPU node " + std::to_string(i) + " reached "
+                                  + std::to_string(visits[i]) + " times");
+    }
+}
+
 void check_material(const GpuMaterial& gpu, const Material& cpu, std::size_t i) {
     const std::string where = "material " + std::to_string(i);
     if (const auto* lambertian = std::get_if<Lambertian>(&cpu)) {
@@ -120,8 +169,8 @@ void test_convert_keeps_values() {
               where + ": material id");
     }
 
-    check(same_bytes(std::span<const GpuBvhNode>(host.bvh_nodes), scene.bvh().nodes()),
-          "BVH nodes differ from the CPU BVH");
+    check_same_bvh(scene.bvh(), host.bvh_nodes, host.bvh_root, "");
+    check(host.bvh_root == 0, "root is GPU node 0");
     check(same_bytes(std::span<const GpuPrimitiveRef>(host.bvh_primitives),
                      scene.bvh().primitives()),
           "BVH primitive references differ from the CPU BVH");
@@ -150,16 +199,16 @@ void round_trip(const char* path) {
     check_round_trip(device.bvh_nodes, host.bvh_nodes, where + "BVH nodes");
     check_round_trip(device.bvh_primitives, host.bvh_primitives, where + "BVH primitives");
 
-    // The GPU BVH equals the CPU one, not only the host copy.
+    // The GPU BVH matches the CPU one, not only the host copy.
     const std::vector<GpuBvhNode> nodes = download(device.bvh_nodes);
-    check(same_bytes(std::span<const GpuBvhNode>(nodes), scene.bvh().nodes()),
-          where + "GPU BVH differs from the CPU BVH");
+    check_same_bvh(scene.bvh(), nodes, device.bvh_root, where);
 
     const GpuSceneView view = device.view();
     check(view.material_count == host.materials.size(), where + "view material count");
     check(view.sphere_count == host.spheres.size(), where + "view sphere count");
     check(view.triangle_count == host.triangles.size(), where + "view triangle count");
     check(view.bvh_node_count == host.bvh_nodes.size(), where + "view BVH node count");
+    check(view.bvh_root == host.bvh_root, where + "view BVH root");
     check(view.bvh_primitive_count == host.bvh_primitives.size(),
           where + "view BVH primitive count");
     check(view.materials == device.materials.get() && view.spheres == device.spheres.get()
@@ -178,6 +227,34 @@ void round_trip(const char* path) {
         + host.bvh_nodes.size() * sizeof(GpuBvhNode)
         + host.bvh_primitives.size() * sizeof(GpuPrimitiveRef);
     check(device.bytes() == expected_bytes, where + "bytes()");
+}
+
+// Leaf references round-trip at the limits of their bit fields.
+void test_leaf_refs() {
+    for (const std::uint32_t first : {0u, 1u, 123'456u, gpu_bvh_max_leaf_first}) {
+        for (const std::uint32_t count : {1u, 4u, gpu_bvh_max_leaf_count}) {
+            const std::uint32_t ref = gpu_bvh_leaf_ref(first, count);
+            check(gpu_bvh_is_leaf(ref) && gpu_bvh_leaf_first(ref) == first
+                      && gpu_bvh_leaf_count(ref) == count,
+                  "leaf ref " + std::to_string(first) + ", " + std::to_string(count));
+        }
+    }
+    check(!gpu_bvh_is_leaf(0) && !gpu_bvh_is_leaf(gpu_bvh_leaf_flag - 1), "interior refs");
+}
+
+// A BVH that is a single leaf has no interior node: the root is a leaf ref.
+void test_single_leaf_bvh() {
+    Scene scene;
+    const MaterialId red = scene.add_material(Lambertian{Color{0.8, 0.1, 0.1}});
+    // Same center: centroids coincide, so the builder cannot split them.
+    scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.5, red);
+    scene.add_sphere(Point3{0.0, 0.0, -1.0}, 0.25, red);
+    scene.build_bvh();
+    check(scene.bvh().nodes().size() == 1, "concentric spheres should give a single leaf");
+    const GpuSceneHost host = convert_scene(scene);
+    check(host.bvh_nodes.empty(), "single leaf: no GPU nodes");
+    check(host.bvh_root == gpu_bvh_leaf_ref(0, 2), "single leaf: root is a leaf ref");
+    check_same_bvh(scene.bvh(), host.bvh_nodes, host.bvh_root, "single leaf: ");
 }
 
 void test_upload_round_trip() {
@@ -216,6 +293,8 @@ void test_empty_arrays() {
 int main() {
     try {
         test_convert_keeps_values();
+        test_leaf_refs();
+        test_single_leaf_bvh();
         test_upload_round_trip();
         test_empty_arrays();
     } catch (const std::exception& error) {

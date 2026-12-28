@@ -58,20 +58,47 @@ struct alignas(16) GpuTriangleInfo {
 };
 static_assert(sizeof(GpuTriangleInfo) == 16);
 
-// D4. BVH nodes: byte-for-byte copy of the CPU BvhNode, so bvh.nodes() is
-// copied without conversion and week 3's layout experiment has the CPU
-// layout as its baseline.
-struct GpuBvhNode {
-    float min[3];
-    std::uint32_t first_or_left;  // leaf: first primitive; interior: left child
-    float max[3];
-    std::uint32_t count;          // 0 for interior nodes
+// D4. BVH nodes (experiment 017): one 64-byte node per *interior* node of the
+// CPU BVH, holding the bounds of both children (the layout of Aila & Laine
+// 2009). Visiting a node is one 64-byte load (four float4), after which both
+// child boxes can be tested; the CPU's 32-byte layout needed the popped node
+// first (for its child index), then each child's bounds: two dependent loads.
+// Same total size: half as many nodes, twice as large.
+//
+// Bounds are the CPU's float bounds (rounded outward), unchanged, so the GPU
+// tests the same boxes. Leaves have no node of their own: a leaf child is
+// described entirely by its reference (see gpu_bvh_leaf_ref).
+struct alignas(16) GpuBvhNode {
+    float4 left_xy;   // left child:  min.x, max.x, min.y, max.y
+    float4 right_xy;  // right child: min.x, max.x, min.y, max.y
+    float4 z;         // left min.z, left max.z, right min.z, right max.z
+    uint4 children;   // x = left ref, y = right ref; z, w unused (0)
 };
-static_assert(sizeof(GpuBvhNode) == sizeof(BvhNode));
-static_assert(offsetof(GpuBvhNode, min) == offsetof(BvhNode, min));
-static_assert(offsetof(GpuBvhNode, first_or_left) == offsetof(BvhNode, first_or_left));
-static_assert(offsetof(GpuBvhNode, max) == offsetof(BvhNode, max));
-static_assert(offsetof(GpuBvhNode, count) == offsetof(BvhNode, count));
+static_assert(sizeof(GpuBvhNode) == 64);
+
+// A child reference (also what the traversal stack holds), 32 bits:
+//   interior: index into the GpuBvhNode array (bit 31 clear);
+//   leaf:     bit 31 set, primitive count in bits 24-30 (1..127), index of
+//             the first primitive in bvh_primitives in bits 0-23.
+// convert_scene throws for BVHs that do not fit (more than 2^24 primitive
+// references, or a leaf with more than 127 primitives).
+inline constexpr std::uint32_t gpu_bvh_leaf_flag = 0x80000000u;
+inline constexpr std::uint32_t gpu_bvh_max_leaf_count = 127;
+inline constexpr std::uint32_t gpu_bvh_max_leaf_first = (1u << 24) - 1;
+
+__host__ __device__ constexpr std::uint32_t gpu_bvh_leaf_ref(std::uint32_t first,
+                                                             std::uint32_t count) {
+    return gpu_bvh_leaf_flag | (count << 24) | first;
+}
+__host__ __device__ constexpr bool gpu_bvh_is_leaf(std::uint32_t ref) {
+    return (ref & gpu_bvh_leaf_flag) != 0;
+}
+__host__ __device__ constexpr std::uint32_t gpu_bvh_leaf_first(std::uint32_t ref) {
+    return ref & gpu_bvh_max_leaf_first;
+}
+__host__ __device__ constexpr std::uint32_t gpu_bvh_leaf_count(std::uint32_t ref) {
+    return (ref >> 24) & gpu_bvh_max_leaf_count;
+}
 
 // D5. Primitive references: same {kind, index} layout as PrimitiveRef, 8 bytes.
 // Packing into 4 bytes is a possible later experiment.

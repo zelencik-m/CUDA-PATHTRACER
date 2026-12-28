@@ -132,6 +132,42 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
     params.max_bounces = config.max_bounces;
     params.seed = config.seed;
     params.jitter = config.samples_per_pixel > 1;
+    params.linear_pixels = config.gpu_block_linear;
+    if (config.gpu_block_x <= 0 || config.gpu_block_y <= 0
+        || config.gpu_block_x * config.gpu_block_y > 1024
+        || (config.gpu_block_linear && config.gpu_block_y != 1)) {
+        throw std::invalid_argument("invalid gpu block shape " + gpu_block_string(config));
+    }
+    const bool persistent = config.gpu_schedule == GpuSchedule::persistent;
+    const int block_threads = config.gpu_block_x * config.gpu_block_y;
+    if (persistent && block_threads % 32 != 0) {
+        throw std::invalid_argument("--gpu-schedule persistent needs a multiple of 32 threads "
+                                    "per block, got " + gpu_block_string(config));
+    }
+    // Persistent blocks are 1D: lanes map to pixels through 8x4 tiles.
+    const dim3 block = persistent ? dim3(static_cast<unsigned>(block_threads))
+                                  : dim3(static_cast<unsigned>(config.gpu_block_x),
+                                         static_cast<unsigned>(config.gpu_block_y));
+    const MegaKernelResources resources = megakernel_resources(block, persistent);
+    timings.kernel_registers = resources.registers;
+    timings.kernel_local_bytes = resources.local_bytes;
+    timings.kernel_blocks_per_sm = resources.blocks_per_sm;
+    timings.kernel_warps_per_sm =
+        resources.blocks_per_sm * static_cast<int>((block.x * block.y + 31) / 32);
+
+    // Persistent: exactly as many blocks as can be resident at once.
+    int device = 0;
+    CUDA_CHECK(cudaGetDevice(&device));
+    int sm_count = 0;
+    CUDA_CHECK(cudaDeviceGetAttribute(&sm_count, cudaDevAttrMultiProcessorCount, device));
+    const int persistent_blocks = resources.blocks_per_sm * sm_count;
+    DeviceBuffer<unsigned> next_tile(persistent ? 1 : 0);
+    timings.kernel_grid_blocks = persistent
+        ? persistent_blocks
+        : (params.linear_pixels
+               ? (width * height + block_threads - 1) / block_threads
+               : ((width + config.gpu_block_x - 1) / config.gpu_block_x)
+                     * ((height + config.gpu_block_y - 1) / config.gpu_block_y));
 
     // Queue every launch at once, each followed by an event. The GPU runs
     // them back to back with no host round trip in between; the host then
@@ -148,7 +184,14 @@ CudaRenderResult render_cuda(const Scene& scene, const RenderConfig& config,
     for (int i = 0; i < launches; ++i) {
         params.sample_begin = static_cast<std::uint32_t>(i) * per_launch;
         params.sample_end = std::min(spp, params.sample_begin + per_launch);
-        launch_megakernel(device_scene.view(), params, accumulation.get(), ray_count.get());
+        if (persistent) {
+            launch_megakernel_persistent(device_scene.view(), params, block_threads,
+                                         persistent_blocks, accumulation.get(), ray_count.get(),
+                                         next_tile.get());
+        } else {
+            launch_megakernel(device_scene.view(), params, block, accumulation.get(),
+                              ray_count.get());
+        }
         done[static_cast<std::size_t>(i)].record();
     }
     if (progress_callback) {
